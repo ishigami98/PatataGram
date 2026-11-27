@@ -5,7 +5,7 @@
 
 **PatataGram** es un cliente Android independiente y de código abierto basado en **Telegram para Android (`13.0.2`)**, enfocado en la personalización visual, traducción integrada, historial local de mensajes eliminados, herramientas de privacidad y control de energía.
 
-- **Versión actual de PatataGram:** `0.2.1-alpha`
+- **Versión actual de PatataGram:** `1.2.1`
 - **Estado del proyecto:** **Alpha** (en desarrollo; compilación `Release` generada y probada por el desarrollador en dispositivo físico, con binario aún pendiente de publicación en GitHub Releases)
 - **Proyecto base:** Telegram para Android `13.0.2` (`versionCode` base `7175`, `afat` `71759`)
 - **Identificador de paquete (Release):** `org.telegram.messenger.patatagram`
@@ -41,7 +41,7 @@
 
 ## Galería de capturas
 
-Capturas reales de **PatataGram `0.2.1-alpha`** (compilación `Release`):
+Capturas reales de **PatataGram `1.2.1`** (compilación `Release`):
 
 ### Personalización e interfaz principal
 
