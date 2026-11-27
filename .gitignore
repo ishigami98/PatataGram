@@ -14,3 +14,17 @@ TMessagesProj_AppHockeyApp/afat/
 TMessagesProj_AppStandalone/afat/
 TMessagesProj_AppHuawei/afat/
 TMessagesProj/jni/ffmpeg/build_android
+signing/
+*.jks
+*.keystore
+!TMessagesProj/config/release.keystore
+keystore.properties
+repomix.config.json
+patatagram-context.xml
+*.apk
+*.aab
+*.log
+*.db
+*.db-journal
+*.db-wal
+

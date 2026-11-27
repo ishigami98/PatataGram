@@ -121,7 +121,7 @@ public class FileUploadOperation {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("start upload on slow network = " + slowNetwork);
             }
-            for (int a = 0, count = (slowNetwork ? initialRequestsSlowNetworkCount : initialRequestsCount); a < count; a++) {
+            for (int a = 0; a < (slowNetwork ? initialRequestsSlowNetworkCount : Math.max(initialRequestsCount, maxRequestsCount)); a++) {
                 startUploadRequest();
             }
         });
@@ -158,7 +158,7 @@ public class FileUploadOperation {
                 cachedResults.clear();
 
                 operationGuid++;
-                for (int a = 0, count = (slowNetwork ? initialRequestsSlowNetworkCount : initialRequestsCount); a < count; a++) {
+                for (int a = 0; a < (slowNetwork ? initialRequestsSlowNetworkCount : Math.max(initialRequestsCount, maxRequestsCount)); a++) {
                     startUploadRequest();
                 }
             }
@@ -191,7 +191,8 @@ public class FileUploadOperation {
                 remove(fileKey + "_id").
                 remove(fileKey + "_iv").
                 remove(fileKey + "_key").
-                remove(fileKey + "_ivc").commit();
+                remove(fileKey + "_chunk").
+                remove(fileKey + "_ivc").apply();
         try {
             if (stream != null) {
                 stream.close();
@@ -240,6 +241,7 @@ public class FileUploadOperation {
         editor.putInt(fileKey + "_time", uploadStartTime);
         editor.putLong(fileKey + "_size", totalFileSize);
         editor.putLong(fileKey + "_id", currentFileId);
+        editor.putInt(fileKey + "_chunk", uploadChunkSize);
         editor.remove(fileKey + "_uploaded");
         if (isEncrypted) {
             editor.putString(fileKey + "_iv", Utilities.bytesToHex(iv));
@@ -309,7 +311,8 @@ public class FileUploadOperation {
                 if (AccountInstance.getInstance(currentAccount).getUserConfig().isPremium() && totalFileSize > FileLoader.DEFAULT_MAX_FILE_SIZE) {
                     maxUploadParts = MessagesController.getInstance(currentAccount).uploadMaxFilePartsPremium;
                 }
-                uploadChunkSize = (int) Math.max(slowNetwork ? minUploadChunkSlowNetworkSize : minUploadChunkSize, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
+                int minChunkKB = org.telegram.messenger.patatagram.network.PatataTransferOptimizer.getOptimalMinUploadChunkSizeKB(totalFileSize, slowNetwork);
+                uploadChunkSize = (int) Math.max(minChunkKB, (totalFileSize + 1024L * maxUploadParts - 1) / (1024L * maxUploadParts));
                 if (1024 % uploadChunkSize != 0) {
                     int chunkSize = 64;
                     while (uploadChunkSize > chunkSize) {
@@ -317,7 +320,7 @@ public class FileUploadOperation {
                     }
                     uploadChunkSize = chunkSize;
                 }
-                maxRequestsCount = Math.max(1, (slowNetwork ? maxUploadingSlowNetworkKBytes : maxUploadingKBytes) / uploadChunkSize);
+                maxRequestsCount = org.telegram.messenger.patatagram.network.PatataTransferOptimizer.getOptimalMaxUploadRequestsCount(uploadChunkSize, slowNetwork, maxUploadingKBytes);
 
                 if (isEncrypted) {
                     freeRequestIvs = new ArrayList<>(maxRequestsCount);
@@ -361,7 +364,8 @@ public class FileUploadOperation {
                             date = 0;
                         }
                         if (date != 0) {
-                            if (uploadedSize > 0) {
+                            int savedChunkSize = preferences.getInt(fileKey + "_chunk", uploadChunkSize);
+                            if (uploadedSize > 0 && savedChunkSize == uploadChunkSize && (uploadedSize % uploadChunkSize) == 0) {
                                 readBytesCount = uploadedSize;
                                 currentPartNum = (int) (uploadedSize / uploadChunkSize);
                                 if (!isBigFile) {
@@ -650,7 +654,7 @@ public class FileUploadOperation {
                                 if (isEncrypted) {
                                     editor.putString(fileKey + "_ivc", Utilities.bytesToHex(ivToSave));
                                 }
-                                editor.commit();
+                                editor.apply();
                             }
                         } else {
                             UploadCachedResult result = new UploadCachedResult();

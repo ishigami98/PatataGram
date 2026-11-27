@@ -22,7 +22,9 @@ public class AppStartReceiver extends BroadcastReceiver {
                     SharedConfig.appLocked = true;
                     SharedConfig.saveConfig();
                 }
-                ApplicationLoader.startPushService();
+                if (!org.telegram.messenger.patatagram.PatataConfig.isDeepSleepEnabled()) {
+                    ApplicationLoader.startPushService();
+                }
             });
         }
     }

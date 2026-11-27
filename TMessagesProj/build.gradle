@@ -138,9 +138,24 @@ android {
         minSdkVersion 23
         targetSdkVersion 36
 
+        def patataApiIdRaw = (System.getenv('PATATAGRAM_API_ID') ?: getProps('PATATAGRAM_API_ID') ?: '37807022').toString().trim()
+        def patataApiHashRaw = (System.getenv('PATATAGRAM_API_HASH') ?: getProps('PATATAGRAM_API_HASH') ?: '').toString().trim()
+        def patataApiIdInt = 37807022
+        try {
+            patataApiIdInt = Integer.parseInt(patataApiIdRaw)
+        } catch (Exception ignored) {
+            patataApiIdInt = 0
+        }
+        buildConfigField "int", "PATATAGRAM_API_ID", "${patataApiIdInt}"
+        buildConfigField "String", "PATATAGRAM_API_HASH", "\"${patataApiHashRaw.replace('\\', '\\\\').replace('\"', '\\\"')}\""
+
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
 
         multiDexEnabled true
+
+        ndk {
+            abiFilters "arm64-v8a"
+        }
 
         externalNativeBuild {
             cmake {
@@ -267,4 +282,31 @@ task checkVisibility {
     }
 }
 
+task validatePatataApiCredentials {
+    doFirst {
+        def apiIdRaw = (System.getenv('PATATAGRAM_API_ID') ?: getProps('PATATAGRAM_API_ID') ?: '37807022').toString().trim()
+        def apiHashRaw = (System.getenv('PATATAGRAM_API_HASH') ?: getProps('PATATAGRAM_API_HASH') ?: '').toString().trim()
+        int apiIdVal
+        try {
+            apiIdVal = Integer.parseInt(apiIdRaw)
+        } catch (Exception e) {
+            throw new GradleException("Error de configuración de PatataGram: PATATAGRAM_API_ID inválido ('${apiIdRaw}').")
+        }
+        if (apiIdVal <= 0 || apiIdVal == 4) {
+            throw new GradleException("Error de configuración de PatataGram: PATATAGRAM_API_ID debe ser el API ID propio del proyecto (37807022), no el valor de ejemplo.")
+        }
+        if (apiHashRaw.isEmpty()) {
+            throw new GradleException(
+                "Error de configuración de PatataGram: Falta PATATAGRAM_API_HASH en 'local.properties' " +
+                "(o en la variable de entorno PATATAGRAM_API_HASH). " +
+                "Introduce tu API Hash privado de my.telegram.org antes de compilar."
+            )
+        }
+        if (apiHashRaw == "014b35b6184100b085b0d0572f9b5103") {
+            throw new GradleException("Error de configuración de PatataGram: PATATAGRAM_API_HASH no puede utilizar el API Hash público de ejemplo.")
+        }
+    }
+}
+
 preBuild.dependsOn checkVisibility
+preBuild.dependsOn validatePatataApiCredentials

@@ -6683,7 +6683,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isChatNoForwards(TLRPC.Chat chat) {
-        if (chat == null) {
+        if (chat == null || org.telegram.messenger.patatagram.PatataConfig.isAllowCopyAndForwardEnabled()) {
             return false;
         }
         if (chat.migrated_to != null) {
@@ -6708,7 +6708,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean isUserNoForwards(TLRPC.UserFull userFull) {
-        if (userFull == null) {
+        if (userFull == null || org.telegram.messenger.patatagram.PatataConfig.isAllowCopyAndForwardEnabled()) {
             return false;
         }
 
@@ -9310,6 +9310,10 @@ public class MessagesController extends BaseController implements NotificationCe
         ArrayList<Integer> toSend = null;
         long channelId;
         if (taskId == 0) {
+            if (messages != null && !messages.isEmpty() && dialogId != 0 && !scheduled && !quickReplies && !welcomeMessages) {
+                org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                        .markMessagesDeletedBySelf(currentAccount, dialogId, messages);
+            }
             if (dialogId != 0 && DialogObject.isChatDialog(dialogId)) {
                 TLRPC.Chat chat = getChat(-dialogId);
                 channelId = ChatObject.isChannel(chat) ? chat.id : 0;

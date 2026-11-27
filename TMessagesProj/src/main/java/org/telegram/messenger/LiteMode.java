@@ -108,11 +108,17 @@ public class LiteMode {
                 if (!lastPowerSaverApplied) {
                     onPowerSaverApplied(lastPowerSaverApplied = true);
                 }
+                if (org.telegram.messenger.patatagram.PatataConfig.isLiquidGlassEnabled()) {
+                    return PRESET_POWER_SAVER | FLAG_LIQUID_GLASS | FLAG_CHAT_BLUR;
+                }
                 return PRESET_POWER_SAVER;
             }
             if (lastPowerSaverApplied) {
                 onPowerSaverApplied(lastPowerSaverApplied = false);
             }
+        }
+        if (org.telegram.messenger.patatagram.PatataConfig.isLiquidGlassEnabled()) {
+            return value | FLAG_LIQUID_GLASS | FLAG_CHAT_BLUR;
         }
         return value;
     }
@@ -163,6 +169,9 @@ public class LiteMode {
     }
 
     public static void toggleFlag(int flag, boolean enabled) {
+        if ((flag & FLAG_LIQUID_GLASS) != 0) {
+            org.telegram.messenger.patatagram.PatataConfig.syncLiquidGlassFromLiteMode(enabled);
+        }
         setAllFlags(enabled ? getValue(true) | flag : getValue(true) & ~flag);
     }
 
@@ -213,7 +222,9 @@ public class LiteMode {
         if (!preferences.contains("lite_mode6")) {
             if (preferences.contains("lite_mode5")) {
                 defaultValue = preferences.getInt("lite_mode5", defaultValue);
-                defaultValue &=~ FLAG_LIQUID_GLASS;
+                if (!org.telegram.messenger.patatagram.PatataConfig.isLiquidGlassEnabled()) {
+                    defaultValue &=~ FLAG_LIQUID_GLASS;
+                }
                 preferences.edit().putInt("lite_mode6", defaultValue).apply();
             } else if (preferences.contains("lite_mode4")) {
                 defaultValue = preferences.getInt("lite_mode4", defaultValue);
@@ -278,6 +289,9 @@ public class LiteMode {
 
         int prevValue = value;
         value = preferences.getInt("lite_mode6", defaultValue);
+        if (org.telegram.messenger.patatagram.PatataConfig.isLiquidGlassEnabled()) {
+            value |= (FLAG_LIQUID_GLASS | FLAG_CHAT_BLUR);
+        }
         if (loaded) {
             onFlagsUpdate(prevValue, value);
         }

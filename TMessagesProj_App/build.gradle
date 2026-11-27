@@ -46,6 +46,34 @@ android {
         localeFilters += ["zz"]
     }
 
+    def patataKeystorePropsFile = rootProject.file('signing/keystore.properties')
+    def patataKeystoreProps = new Properties()
+    if (patataKeystorePropsFile.exists()) {
+        patataKeystorePropsFile.withInputStream { stream ->
+            patataKeystoreProps.load(stream)
+        }
+    }
+    def patataStoreFilePath = System.getenv('PATATA_STORE_FILE') ?: System.getenv('YULEX_STORE_FILE') ?: patataKeystoreProps.getProperty('storeFile')
+    def patataStorePassword = System.getenv('PATATA_STORE_PASSWORD') ?: System.getenv('YULEX_STORE_PASSWORD') ?: patataKeystoreProps.getProperty('storePassword')
+    def patataKeyAlias = System.getenv('PATATA_KEY_ALIAS') ?: System.getenv('YULEX_KEY_ALIAS') ?: patataKeystoreProps.getProperty('keyAlias')
+    def patataKeyPassword = System.getenv('PATATA_KEY_PASSWORD') ?: System.getenv('YULEX_KEY_PASSWORD') ?: patataKeystoreProps.getProperty('keyPassword')
+    def patataStoreFile = patataStoreFilePath ? rootProject.file(patataStoreFilePath) : null
+    def isPatataSigningConfigured = patataStoreFile != null && patataStoreFile.exists() &&
+            patataStorePassword && patataKeyAlias && patataKeyPassword &&
+            patataStoreFile.canonicalPath != file("../TMessagesProj/config/release.keystore").canonicalPath
+
+    def isReleaseTaskRequested = gradle.startParameter.taskNames.any { taskName ->
+        def lower = taskName.toLowerCase()
+        lower.contains('release') || lower.contains('standalone')
+    }
+    if (isReleaseTaskRequested && !isPatataSigningConfigured) {
+        throw new GradleException(
+                "Error de firma Release de PatataGram: No se encontraron las credenciales o el keystore privado " +
+                "en 'signing/keystore.properties' (o variables de entorno PATATA_*). " +
+                "Se aborta la compilación para no utilizar silenciosamente la clave pública de Telegram."
+        )
+    }
+
     signingConfigs {
         debug {
             storeFile file("../TMessagesProj/config/release.keystore")
@@ -55,10 +83,12 @@ android {
         }
 
         release {
-            storeFile file("../TMessagesProj/config/release.keystore")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
+            if (isPatataSigningConfigured) {
+                storeFile patataStoreFile
+                storePassword patataStorePassword
+                keyAlias patataKeyAlias
+                keyPassword patataKeyPassword
+            }
         }
     }
 
@@ -97,6 +127,7 @@ android {
             debuggable false
             jniDebuggable false
             signingConfig signingConfigs.release
+            applicationIdSuffix ".beta"
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true
@@ -131,7 +162,7 @@ android {
         }
         afat {
             ndk {
-                abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+                abiFilters "arm64-v8a"
             }
             sourceSets.debug {
                 manifest.srcFile '../TMessagesProj/config/debug/AndroidManifest_SDK23.xml'

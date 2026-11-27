@@ -112,7 +112,7 @@ public class TranscribeButton {
 
         this.isOpen = false;
         this.shouldBeOpen = false;
-        premium = parent.getMessageObject() != null && UserConfig.getInstance(parent.getMessageObject().currentAccount).isPremium();
+        premium = org.telegram.messenger.patatagram.PatataConfig.isVoiceTranscriptionEnabled() || (parent.getMessageObject() != null && UserConfig.getInstance(parent.getMessageObject().currentAccount).isPremium());
 
         loadingFloat = new AnimatedFloat(parent, 250, CubicBezierInterpolator.EASE_OUT_QUINT);
         animatedDrawLock = new AnimatedFloat(parent, 250, CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -209,7 +209,7 @@ public class TranscribeButton {
         boolean processClick, toOpen = !shouldBeOpen;
         if (!shouldBeOpen) {
             processClick = !loading;
-            if ((premium || canTranscribeTrial(parent.getMessageObject())) && parent.getMessageObject().isSent()) {
+            if ((org.telegram.messenger.patatagram.PatataConfig.isVoiceTranscriptionEnabled() || premium || canTranscribeTrial(parent.getMessageObject())) && parent.getMessageObject().isSent()) {
                 setLoading(true, true);
             }
         } else {
@@ -223,7 +223,7 @@ public class TranscribeButton {
         }
         pressed = false;
         if (processClick) {
-            if (!premium && toOpen) {
+            if (!org.telegram.messenger.patatagram.PatataConfig.isVoiceTranscriptionEnabled() && !premium && toOpen) {
                 if (canTranscribeTrial(parent.getMessageObject()) || parent.getMessageObject() != null && parent.getMessageObject().messageOwner != null && !TextUtils.isEmpty(parent.getMessageObject().messageOwner.voiceTranscription)) {
                     transcribePressed(parent.getMessageObject(), toOpen, parent.getDelegate());
                 } else {
@@ -650,7 +650,14 @@ public class TranscribeButton {
     }
 
     public static boolean isVideoTranscriptionOpen(MessageObject messageObject) {
-        return videoTranscriptionsOpen != null && (!messageObject.isRoundVideo() || videoTranscriptionsOpen.contains(reqInfoHash(messageObject)));
+        if (messageObject == null) {
+            return false;
+        }
+        if (!messageObject.isRoundVideo()) {
+            return true;
+        }
+        return (videoTranscriptionsOpen != null && videoTranscriptionsOpen.contains(reqInfoHash(messageObject)))
+                || (messageObject.messageOwner != null && messageObject.messageOwner.voiceTranscriptionOpen);
     }
 
     public static void resetVideoTranscriptionsOpen() {
@@ -660,6 +667,9 @@ public class TranscribeButton {
     }
 
     public static boolean isTranscribing(MessageObject messageObject) {
+        if (org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController.getInstance().isTranscribing(messageObject)) {
+            return true;
+        }
         return (
             (transcribeOperationsByDialogPosition != null && (transcribeOperationsByDialogPosition.containsValue(messageObject) || transcribeOperationsByDialogPosition.containsKey((Integer) reqInfoHash(messageObject)))) ||
             (transcribeOperationsById != null && messageObject != null && messageObject.messageOwner != null && transcribeOperationsById.containsKey(messageObject.messageOwner.voiceTranscriptionId))
@@ -667,6 +677,10 @@ public class TranscribeButton {
     }
 
     private static void transcribePressed(MessageObject messageObject, boolean open, ChatMessageCell.ChatMessageCellDelegate delegate) {
+        if (org.telegram.messenger.patatagram.PatataConfig.isVoiceTranscriptionEnabled()) {
+            org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController.getInstance().onTranscribePressed(messageObject, open, delegate);
+            return;
+        }
         if (messageObject == null || messageObject.messageOwner == null || !messageObject.isSent()) {
             return;
         }
@@ -775,6 +789,9 @@ public class TranscribeButton {
     }
 
     public static boolean finishTranscription(MessageObject messageObject, long transcription_id, String text) {
+        if (org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController.getInstance().onTelegramTranscriptionUpdate(messageObject, transcription_id, text, true)) {
+            return true;
+        }
         try {
             MessageObject messageObjectByTranscriptionId = null;
             if (transcribeOperationsById != null && transcribeOperationsById.containsKey(transcription_id)) {
@@ -854,6 +871,9 @@ public class TranscribeButton {
     }
 
     public static boolean showTranscribeLock(MessageObject messageObject) {
+        if (org.telegram.messenger.patatagram.PatataConfig.isVoiceTranscriptionEnabled()) {
+            return false;
+        }
         if (messageObject == null || messageObject.messageOwner == null) {
             return false;
         }

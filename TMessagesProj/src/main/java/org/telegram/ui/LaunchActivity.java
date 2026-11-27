@@ -6764,6 +6764,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             doNotPause = ApplicationLoader.applicationLoaderInstance.onPause();
         }
         ConnectionsManager.getInstance(currentAccount).setAppPaused(!doNotPause, false);
+        org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().onAppPaused();
         if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
             PhotoViewer.getInstance().onPause();
         }
@@ -6864,6 +6865,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
         if (activeInstanceCount == 0) {
             onDestroyStaticResources();
+            org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().onActivityDestroyedInBackground();
         }
 
 
@@ -7019,6 +7021,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             }
         }
         ConnectionsManager.getInstance(currentAccount).setAppPaused(false, false);
+        org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().onAppResumed();
         updateCurrentConnectionState(currentAccount);
         if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
             PhotoViewer.getInstance().onResume();

@@ -24,12 +24,15 @@ public class ScreenReceiver extends BroadcastReceiver {
             }
             ConnectionsManager.getInstance(UserConfig.selectedAccount).setAppPaused(true, true);
             ApplicationLoader.isScreenOn = false;
+            org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().onAppPaused();
         } else if (intent.getAction().equals(Intent.ACTION_SCREEN_ON)) {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("screen on");
             }
-            ConnectionsManager.getInstance(UserConfig.selectedAccount).setAppPaused(false, true);
             ApplicationLoader.isScreenOn = true;
+            if (!org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
+                ConnectionsManager.getInstance(UserConfig.selectedAccount).setAppPaused(false, true);
+            }
         }
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.screenStateChanged);
     }

@@ -7151,6 +7151,9 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         }
 
         public boolean allowScreenshots() {
+            if (org.telegram.messenger.patatagram.PatataConfig.isAllowScreenshotsEnabled()) {
+                return true;
+            }
             if (uploadingStory != null) {
                 return uploadingStory.entry.allowScreenshots;
             }

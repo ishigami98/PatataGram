@@ -456,6 +456,8 @@ public class ChatActivity extends BaseFragment implements
     protected ActionBarMenuItem topicCreateItem;
     private ActionBarMenuItem.Item translateItem;
     private ActionBarMenuItem searchIconItem;
+    private ActionBarMenuItem patataContinuousTranslateItem;
+    private static final int patata_continuous_translate = 9901;
     private ActionBarMenu.LazyItem audioCallIconItem;
     private boolean searchItemVisible;
     private RadialProgressView progressBar;
@@ -1239,6 +1241,9 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_STATISTICS = 28;
     public final static int OPTION_TRANSLATE = 29;
     public final static int OPTION_TRANSCRIBE = 30;
+    public final static int OPTION_PATATA_TOGGLE_BLOCKED_MSG = 9902;
+    public final static int OPTION_PATATA_COPY_TRANSCRIPTION = 9903;
+    public final static int OPTION_PATATA_TOGGLE_DELETED_MSG = 9904;
     public final static int OPTION_HIDE_SPONSORED_MESSAGE = 31;
     public final static int OPTION_VIEW_IN_TOPIC = 32;
     public final static int OPTION_ABOUT_REVENUE_SHARING_ADS = 33;
@@ -3402,6 +3407,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        org.telegram.messenger.patatagram.translation.PatataContinuousTranslateController.getInstance().cancelDialogTasks(currentAccount, getDialogId());
         if (messageMetricsView != null) {
             messageMetricsView.finish();
         }
@@ -4014,6 +4020,8 @@ public class ChatActivity extends BaseFragment implements
                     if (!getMessagesController().getTranslateController().toggleTranslatingDialog(getDialogId(), true)) {
                         updateTopPanel(true);
                     }
+                } else if (id == patata_continuous_translate) {
+                    togglePatataContinuousTranslation();
                 } else if (id == call || id == video_call) {
                     if (currentUser != null && getParentActivity() != null) {
                         VoIPHelper.startCall(currentUser, id == video_call, userInfo != null && userInfo.video_calls_available, getParentActivity(), getMessagesController().getUserFull(currentUser.id), getAccountInstance());
@@ -4301,6 +4309,10 @@ public class ChatActivity extends BaseFragment implements
                 searchItem.setVisibility(View.VISIBLE);
             }
             searchItemVisible = false;
+
+            patataContinuousTranslateItem = menu.addItem(patata_continuous_translate, R.drawable.msg_translate, themeDelegate);
+            patataContinuousTranslateItem.setContentDescription(LocaleController.getString(R.string.PatataContinuousTranslateToggle));
+            updatePatataContinuousTranslateButton();
         }
 
         if (chatMode == 0 && (threadMessageId == 0 || isTopic) && !UserObject.isReplyUser(currentUser) && !isReport()) {
@@ -12250,6 +12262,9 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean hasSelectedNoforwardsMessage() {
+        if (org.telegram.messenger.patatagram.PatataConfig.isAllowCopyAndForwardEnabled()) {
+            return false;
+        }
         try {
             for (int i = 0; i < selectedMessagesIds.length; ++i) {
                 for (int j = 0; j < selectedMessagesIds[i].size(); ++j) {
@@ -19052,7 +19067,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                     return 1;
                 } else {
-                    if (messageObject.isVoice()) {
+                    if (messageObject.isVoice() && !org.telegram.messenger.patatagram.PatataConfig.isVoiceToMusicEnabled()) {
                         return 2;
                     } else if (messageObject.isSticker() || messageObject.isAnimatedSticker()) {
                         TLRPC.InputStickerSet inputStickerSet = messageObject.getInputStickerSet();
@@ -19123,7 +19138,7 @@ public class ChatActivity extends BaseFragment implements
                     return 1;
                 }
             } else {
-                if (messageObject.isVoice()) {
+                if (messageObject.isVoice() && !org.telegram.messenger.patatagram.PatataConfig.isVoiceToMusicEnabled()) {
                     return 2;
                 } else if (!messageObject.isAnimatedEmoji() && (messageObject.isSticker() || messageObject.isAnimatedSticker())) {
                     TLRPC.InputStickerSet inputStickerSet = messageObject.getInputStickerSet();
@@ -21079,6 +21094,7 @@ public class ChatActivity extends BaseFragment implements
             count += 2;
             threadMessageAdded = true;
         }
+        messArr = mergePatataDeletedMessagesIntoLoadedBatch(messArr, loadIndex, load_type, isEnd);
         if (load_type == 1) {
             Collections.reverse(messArr);
         }
@@ -21176,7 +21192,7 @@ public class ChatActivity extends BaseFragment implements
                 endReached[loadIndex] = true;
                 cacheEndReached[loadIndex] = true;
             }
-            if (!MessageObject.isEphemeralMessageId(messageId)) {
+            if (!MessageObject.isEphemeralMessageId(messageId) && !obj.isPatataDeletedMessage) {
                 if (messageId > 0) {
                     maxMessageId[loadIndex] = Math.min(messageId, maxMessageId[loadIndex]);
                     minMessageId[loadIndex] = Math.max(messageId, minMessageId[loadIndex]);
@@ -22892,6 +22908,8 @@ public class ChatActivity extends BaseFragment implements
         } else if (id == NotificationCenter.screenshotTook) {
             updateInformationForScreenshotDetector();
         } else if (id == NotificationCenter.blockedUsersDidLoad) {
+            org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance().onBlockedPeersUpdated(currentAccount);
+            refreshPatataBlockedMessagesInChat();
             if (currentUser != null && !UserObject.isReplyUser(currentUser)) {
                 boolean oldValue = userBlocked;
                 userBlocked = getMessagesController().blockePeers.indexOfKey(currentUser.id) >= 0;
@@ -23379,7 +23397,20 @@ public class ChatActivity extends BaseFragment implements
                 } else {
                     messages = ChatActivity.this.messages;
                 }
-                if (messages != null && !messages.contains(messageObject) && args.length > 1 && args[1] != null) {
+                if (messages != null && !messages.contains(messageObject)) {
+                    if (args.length > 2 && args[2] instanceof String) {
+                        transcriptionText = (String) args[2];
+                    }
+                    for (int a = 0; a < messages.size(); ++a) {
+                        if (messages.get(a) != null && messages.get(a).messageOwner != null && ((transcriptionId != 0 && messages.get(a).messageOwner.voiceTranscriptionId == transcriptionId) || messageObject != null && messageObject.getId() == messages.get(a).getId() && messageObject.getDialogId() == messages.get(a).getDialogId())) {
+                            messageObject = messages.get(a);
+                            break;
+                        }
+                    }
+                } else if (args.length > 2 && args[2] instanceof String) {
+                    transcriptionText = (String) args[2];
+                }
+                if (false && messages != null && !messages.contains(messageObject) && args.length > 1 && args[1] != null) {
                     for (int a = 0; a < messages.size(); ++a) {
                         if (messages.get(a) != null && messages.get(a).messageOwner != null && (messages.get(a).messageOwner.voiceTranscriptionId == transcriptionId || messageObject != null && messageObject.getId() == messages.get(a).getId() && messageObject.getDialogId() == messages.get(a).getDialogId())) {
                             messageObject = messages.get(a);
@@ -23396,6 +23427,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                     if (args.length > 4 && args[4] != null) {
                         messageObject.messageOwner.voiceTranscriptionFinal = (Boolean) args[4];
+                        messageObject.forceUpdate = true;
                     }
 
                     int index = messages.indexOf(messageObject);
@@ -24991,7 +25023,381 @@ public class ChatActivity extends BaseFragment implements
         }
 
         updateTranslateItemVisibility();
+        checkPatataContinuousTranslation();
     };
+
+    private void updatePatataContinuousTranslateButton() {
+        if (patataContinuousTranslateItem == null) {
+            return;
+        }
+        boolean allowed = org.telegram.messenger.patatagram.PatataConfig.isTranslationEnabled()
+                && org.telegram.messenger.patatagram.PatataConfig.isContinuousTranslateBarEnabled()
+                && currentEncryptedChat == null
+                && !inPreviewMode
+                && !searchItemVisible;
+        patataContinuousTranslateItem.setVisibility(allowed ? View.VISIBLE : View.GONE);
+        if (allowed) {
+            boolean active = org.telegram.messenger.patatagram.translation.PatataContinuousTranslateController
+                    .getInstance().isDialogEnabled(currentAccount, getDialogId());
+            int colorKey = active ? Theme.key_featuredStickers_addButton : Theme.key_actionBarDefaultIcon;
+            patataContinuousTranslateItem.setIconColor(getThemedColor(colorKey));
+            patataContinuousTranslateItem.setContentDescription(LocaleController.getString(
+                    active ? R.string.PatataContinuousTranslateActiveDesc : R.string.PatataContinuousTranslateToggle
+            ));
+        }
+    }
+
+    private void togglePatataContinuousTranslation() {
+        if (!org.telegram.messenger.patatagram.PatataConfig.isTranslationEnabled()) {
+            return;
+        }
+        org.telegram.messenger.patatagram.translation.PatataContinuousTranslateController controller =
+                org.telegram.messenger.patatagram.translation.PatataContinuousTranslateController.getInstance();
+        boolean active = controller.toggleDialog(currentAccount, getDialogId());
+        updatePatataContinuousTranslateButton();
+
+        if (active) {
+            String targetCode = org.telegram.messenger.patatagram.PatataConfig.getEffectiveTargetLanguage();
+            String langName = org.telegram.messenger.patatagram.translation.PatataTranslationManager
+                    .getInstance().getLanguageDisplayName(targetCode);
+            BulletinFactory.of(this).createSimpleBulletin(
+                    R.raw.contact_check,
+                    LocaleController.getString(R.string.PatataContinuousTranslateEnabledTitle),
+                    LocaleController.formatString(R.string.PatataContinuousTranslateEnabledSub, langName)
+            ).show();
+            checkPatataContinuousTranslation();
+        } else {
+            BulletinFactory.of(this).createSimpleBulletin(
+                    R.raw.chats_infotip,
+                    LocaleController.getString(R.string.PatataContinuousTranslateDisabledTitle)
+            ).show();
+            clearAllPatataContinuousTranslationsInChat();
+        }
+    }
+
+    private void checkPatataContinuousTranslation() {
+        org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance().ensureBlockedPeersLoaded(currentAccount);
+        updatePatataContinuousTranslateButton();
+        org.telegram.messenger.patatagram.translation.PatataContinuousTranslateController controller =
+                org.telegram.messenger.patatagram.translation.PatataContinuousTranslateController.getInstance();
+        if (!controller.isDialogEnabled(currentAccount, getDialogId()) || chatListView == null) {
+            return;
+        }
+        ArrayList<MessageObject> visibleMessages = new ArrayList<>();
+        for (int i = 0; i < chatListView.getChildCount(); ++i) {
+            View child = chatListView.getChildAt(i);
+            if (child instanceof ChatMessageCell) {
+                ChatMessageCell cell = (ChatMessageCell) child;
+                if (cell.getCurrentMessagesGroup() != null && cell.getCurrentMessagesGroup().messages != null) {
+                    for (int j = 0; j < cell.getCurrentMessagesGroup().messages.size(); ++j) {
+                        MessageObject groupedMsg = cell.getCurrentMessagesGroup().messages.get(j);
+                        if (groupedMsg != null && !visibleMessages.contains(groupedMsg)) {
+                            visibleMessages.add(groupedMsg);
+                        }
+                    }
+                } else if (cell.getMessageObject() != null) {
+                    visibleMessages.add(cell.getMessageObject());
+                }
+            }
+        }
+        if (!visibleMessages.isEmpty()) {
+            controller.enqueueVisibleMessages(
+                    currentAccount,
+                    getDialogId(),
+                    visibleMessages,
+                    this::onPatataContinuousMessageTranslated
+            );
+        }
+    }
+
+    private void onPatataContinuousMessageTranslated(MessageObject updatedMessage) {
+        if (updatedMessage == null || chatListView == null || chatAdapter == null) {
+            return;
+        }
+        for (int i = 0; i < chatListView.getChildCount(); ++i) {
+            View child = chatListView.getChildAt(i);
+            if (child instanceof ChatMessageCell) {
+                ChatMessageCell cell = (ChatMessageCell) child;
+                MessageObject cellMsg = cell.getMessageObject();
+                MessageObject.GroupedMessages group = cell.getCurrentMessagesGroup();
+                boolean matches = cellMsg != null && cellMsg.getId() == updatedMessage.getId();
+                if (!matches && group != null && group.messages != null) {
+                    for (int j = 0; j < group.messages.size(); ++j) {
+                        if (group.messages.get(j).getId() == updatedMessage.getId()) {
+                            matches = true;
+                            break;
+                        }
+                    }
+                }
+                if (matches && cellMsg != null) {
+                    saveGeneralScroll();
+                    cellMsg.forceUpdate = true;
+                    cell.setMessageObject(cellMsg, group, cell.isPinnedBottom(), cell.isPinnedTop(), cell.isFirstInChat(), cell.isLastInChatList());
+                    if (group != null) {
+                        if (chatListItemAnimator != null) {
+                            chatListItemAnimator.groupWillChanged(group);
+                        }
+                        for (int j = 0; j < group.messages.size(); j++) {
+                            group.messages.get(j).forceUpdate = true;
+                        }
+                        chatAdapter.notifyDataSetChanged(true);
+                    } else {
+                        int pos = chatListView.getChildAdapterPosition(child);
+                        if (pos >= 0) {
+                            chatAdapter.updateRowAtPosition(pos);
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    private void appendPatataContextMenuOptions(
+            ArrayList<CharSequence> items,
+            ArrayList<Integer> options,
+            ArrayList<Integer> icons
+    ) {
+        if (selectedObject == null || selectedObject.messageOwner == null) {
+            return;
+        }
+        if (org.telegram.messenger.patatagram.PatataConfig.isHideBlockedUsersInGroupsEnabled()
+                && org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance()
+                .isGroupOrSupergroupMessageFromBlockedUser(selectedObject)) {
+            boolean isRevealed = org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance()
+                    .isMessageRevealed(selectedObject);
+            items.add(LocaleController.getString(
+                    isRevealed ? R.string.PatataBlockedUserHideMessage : R.string.PatataBlockedUserShowMessage
+            ));
+            options.add(OPTION_PATATA_TOGGLE_BLOCKED_MSG);
+            icons.add(isRevealed ? R.drawable.msg_spoiler_off : R.drawable.msg_spoiler);
+        }
+        if (org.telegram.messenger.patatagram.PatataConfig.isVoiceTranscriptionEnabled()
+                && !selectedObject.isPatataBlockedUserMasked
+                && selectedObject.isSent()
+                && (selectedObject.isVoice() || selectedObject.isRoundVideo())) {
+            boolean isOpen = selectedObject.isVoiceTranscriptionOpen();
+            boolean isCached = org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController
+                    .getInstance().hasCachedTranscription(selectedObject);
+            int labelRes = isOpen
+                    ? R.string.PatataVoiceHideTranscription
+                    : (isCached ? R.string.PatataVoiceShowTranscription : R.string.PatataVoiceTranscribeOption);
+            items.add(LocaleController.getString(labelRes));
+            options.add(OPTION_TRANSCRIBE);
+            icons.add(R.drawable.msg_translate);
+            String copyableTranscription = org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController
+                    .getInstance().getCopyableTranscriptionText(selectedObject);
+            if (!TextUtils.isEmpty(copyableTranscription)) {
+                items.add(LocaleController.getString(R.string.PatataVoiceCopyTranscription));
+                options.add(OPTION_PATATA_COPY_TRANSCRIPTION);
+                icons.add(R.drawable.msg_copy);
+            }
+        }
+    }
+
+    private void refreshPatataBlockedMessagesInChat() {
+        boolean anyChanged = false;
+        for (int i = 0; i < messages.size(); ++i) {
+            MessageObject msg = messages.get(i);
+            if (msg != null && msg.syncPatataBlockedUserMaskState()) {
+                anyChanged = true;
+            }
+        }
+        if (chatListView != null && chatAdapter != null) {
+            for (int i = 0; i < chatListView.getChildCount(); ++i) {
+                View child = chatListView.getChildAt(i);
+                if (child instanceof ChatMessageCell) {
+                    ChatMessageCell cell = (ChatMessageCell) child;
+                    MessageObject cellMsg = cell.getMessageObject();
+                    if (cellMsg != null) {
+                        cellMsg.syncPatataBlockedUserMaskState();
+                        cellMsg.forceUpdate = true;
+                        cell.setMessageObject(cellMsg, cell.getCurrentMessagesGroup(), cell.isPinnedBottom(), cell.isPinnedTop(), cell.isFirstInChat(), cell.isLastInChatList());
+                        anyChanged = true;
+                    }
+                }
+            }
+            if (anyChanged) {
+                chatAdapter.notifyDataSetChanged(true);
+            }
+        }
+    }
+
+    private void refreshPatataDeletedMessagesInChat() {
+        boolean anyChanged = false;
+        for (int i = 0; i < messages.size(); ++i) {
+            MessageObject msg = messages.get(i);
+            if (msg != null && msg.isPatataDeletedMessage) {
+                msg.refreshPatataDeletedMessageDisplay();
+                anyChanged = true;
+            }
+        }
+        if (chatListView != null && chatAdapter != null) {
+            for (int i = 0; i < chatListView.getChildCount(); ++i) {
+                View child = chatListView.getChildAt(i);
+                if (child instanceof ChatMessageCell) {
+                    ChatMessageCell cell = (ChatMessageCell) child;
+                    MessageObject cellMsg = cell.getMessageObject();
+                    if (cellMsg != null && cellMsg.isPatataDeletedMessage) {
+                        cellMsg.refreshPatataDeletedMessageDisplay();
+                        cellMsg.forceUpdate = true;
+                        cell.setMessageObject(cellMsg, cell.getCurrentMessagesGroup(), cell.isPinnedBottom(), cell.isPinnedTop(), cell.isFirstInChat(), cell.isLastInChatList());
+                        anyChanged = true;
+                    }
+                }
+            }
+            if (anyChanged) {
+                chatAdapter.notifyDataSetChanged(true);
+            }
+        }
+    }
+
+    private ArrayList<MessageObject> mergePatataDeletedMessagesIntoLoadedBatch(
+            ArrayList<MessageObject> messArr,
+            int loadIndex,
+            int load_type,
+            boolean isEnd
+    ) {
+        if (messArr == null || loadIndex != 0 || currentEncryptedChat != null || chatMode != 0
+                || !org.telegram.messenger.patatagram.PatataConfig.isShowDeletedMessagesInChatEnabled()) {
+            return messArr;
+        }
+        if (dialog_id == 0) {
+            return messArr;
+        }
+        int minId = Integer.MAX_VALUE;
+        int maxId = Integer.MIN_VALUE;
+        for (int i = 0; i < messArr.size(); i++) {
+            MessageObject obj = messArr.get(i);
+            if (obj != null && obj.getId() > 0) {
+                minId = Math.min(minId, obj.getId());
+                maxId = Math.max(maxId, obj.getId());
+            }
+        }
+        if (minId == Integer.MAX_VALUE) {
+            minId = 1;
+            maxId = Integer.MAX_VALUE;
+        } else {
+            if (isEnd || load_type == 0) {
+                minId = Math.max(1, minId - 50);
+            }
+            if (load_type == 0 || load_type == 2) {
+                maxId = Integer.MAX_VALUE;
+            } else {
+                maxId = maxId + 50;
+            }
+        }
+        final long currentTopicId = getTopicId();
+        final boolean isForumGroup = ChatObject.isForum(currentChat);
+        final boolean isTopicFilterActive = isTopic || (isForumGroup && currentTopicId != 0);
+        java.util.List<org.telegram.messenger.patatagram.deleted.DeletedMessageEntry> deletedEntries =
+                org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                        .getDeletedEntriesForDialogSync(currentAccount, dialog_id, currentTopicId, isTopicFilterActive, minId, maxId, 100);
+        if (deletedEntries == null || deletedEntries.isEmpty()) {
+            return messArr;
+        }
+        ArrayList<MessageObject> merged = new ArrayList<>(messArr);
+        for (int i = 0; i < deletedEntries.size(); i++) {
+            org.telegram.messenger.patatagram.deleted.DeletedMessageEntry entry = deletedEntries.get(i);
+            if (entry == null || entry.messageId <= 0) {
+                continue;
+            }
+            if (isTopicFilterActive && entry.topicId != currentTopicId) {
+                continue;
+            }
+            if (messagesDict[loadIndex].indexOfKey(entry.messageId) >= 0) {
+                continue;
+            }
+            boolean alreadyInBatch = false;
+            for (int j = 0; j < merged.size(); j++) {
+                if (merged.get(j).getId() == entry.messageId) {
+                    alreadyInBatch = true;
+                    break;
+                }
+            }
+            if (alreadyInBatch) {
+                continue;
+            }
+            MessageObject deletedObj = org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager
+                    .getInstance().createDeletedMessageObject(currentAccount, entry);
+            if (deletedObj != null) {
+                merged.add(deletedObj);
+            }
+        }
+        if (merged.size() == messArr.size()) {
+            return messArr;
+        }
+        Collections.sort(merged, (a, b) -> {
+            int idA = a != null ? a.getId() : 0;
+            int idB = b != null ? b.getId() : 0;
+            if (load_type == 1) {
+                return Integer.compare(idA, idB);
+            } else {
+                return Integer.compare(idB, idA);
+            }
+        });
+        return merged;
+    }
+
+    private void clearAllPatataContinuousTranslationsInChat() {
+        for (int i = 0; i < messages.size(); ++i) {
+            MessageObject msg = messages.get(i);
+            if (msg != null) {
+                msg.clearPatataContinuousTranslationDisplay();
+            }
+        }
+        if (chatListView != null && chatAdapter != null) {
+            saveGeneralScroll();
+            for (int i = 0; i < chatListView.getChildCount(); ++i) {
+                View child = chatListView.getChildAt(i);
+                if (child instanceof ChatMessageCell) {
+                    ChatMessageCell cell = (ChatMessageCell) child;
+                    MessageObject cellMsg = cell.getMessageObject();
+                    if (cellMsg != null) {
+                        cellMsg.clearPatataContinuousTranslationDisplay();
+                        cellMsg.forceUpdate = true;
+                        cell.setMessageObject(cellMsg, cell.getCurrentMessagesGroup(), cell.isPinnedBottom(), cell.isPinnedTop(), cell.isFirstInChat(), cell.isLastInChatList());
+                    }
+                }
+            }
+            chatAdapter.notifyDataSetChanged(true);
+        }
+    }
+
+    public void refreshPatataContinuousTranslationDisplayModeInChat() {
+        boolean anyChanged = false;
+        for (int i = 0; i < messages.size(); ++i) {
+            MessageObject msg = messages.get(i);
+            if (msg != null && msg.isPatataContinuousDisplayApplied() && !msg.isPatataContinuousDisplayModeUpToDate()) {
+                if (msg.applyPatataContinuousTranslationDisplay()) {
+                    anyChanged = true;
+                }
+            }
+        }
+        if (chatListView != null && chatAdapter != null) {
+            for (int i = 0; i < chatListView.getChildCount(); ++i) {
+                View child = chatListView.getChildAt(i);
+                if (child instanceof ChatMessageCell) {
+                    ChatMessageCell cell = (ChatMessageCell) child;
+                    MessageObject cellMsg = cell.getMessageObject();
+                    if (cellMsg != null && cellMsg.isPatataContinuousDisplayApplied()) {
+                        if (!cellMsg.isPatataContinuousDisplayModeUpToDate()) {
+                            cellMsg.applyPatataContinuousTranslationDisplay();
+                            anyChanged = true;
+                        }
+                        if (anyChanged || cellMsg.forceUpdate) {
+                            cellMsg.forceUpdate = true;
+                            cell.setMessageObject(cellMsg, cell.getCurrentMessagesGroup(), cell.isPinnedBottom(), cell.isPinnedTop(), cell.isFirstInChat(), cell.isLastInChatList());
+                        }
+                    }
+                }
+            }
+            if (anyChanged) {
+                saveGeneralScroll();
+                chatAdapter.notifyDataSetChanged(true);
+            }
+        }
+    }
 
     private void checkSecretMessageForLocation(MessageObject messageObject) {
         if (messageObject.type != MessageObject.TYPE_GEO || locationAlertShown || SharedConfig.isSecretMapPreviewSet()) {
@@ -25992,7 +26398,7 @@ public class ChatActivity extends BaseFragment implements
                     hasFromMe = true;
                 }
 
-                if (!MessageObject.isEphemeralMessageId(messageId)) {
+                if (!MessageObject.isEphemeralMessageId(messageId) && !obj.isPatataDeletedMessage) {
                     if (messageId > 0) {
                         maxMessageId[0] = Math.min(messageId, maxMessageId[0]);
                         minMessageId[0] = Math.max(messageId, minMessageId[0]);
@@ -26220,6 +26626,10 @@ public class ChatActivity extends BaseFragment implements
                 }
             } else {
                 scrollToTopOnResume = true;
+            }
+            if (org.telegram.messenger.patatagram.translation.PatataContinuousTranslateController
+                    .getInstance().isDialogEnabled(currentAccount, getDialogId())) {
+                checkTranslation(false);
             }
         }
 
@@ -26471,6 +26881,38 @@ public class ChatActivity extends BaseFragment implements
                             replyObject.viewsReloaded = false;
                         }
                     }
+                }
+                if (loadIndex == 0 && chatMode == MODE_DEFAULT && currentEncryptedChat == null
+                        && org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                        .shouldPreserveInChatOnDelete(currentAccount, dialog_id, obj, sent)) {
+                    if (editingMessageObject == obj) {
+                        hideFieldPanel(true);
+                    }
+                    if (selectedMessagesIds[loadIndex].indexOfKey(mid) >= 0) {
+                        updatedSelected = true;
+                        addToSelectedMessages(obj, false, updatedSelectedLast = (a == size - 1));
+                    }
+                    if (obj.getGroupId() != 0) {
+                        MessageObject.GroupedMessages groupedMessages = groupedMessagesMap.get(obj.getGroupId());
+                        if (groupedMessages != null) {
+                            if (newGroups == null) {
+                                newGroups = new LongSparseArray<>();
+                                newGroupsSizes = new LongSparseArray<>();
+                            }
+                            newGroups.put(groupedMessages.groupId, groupedMessages);
+                            if (newGroupsSizes.get(groupedMessages.groupId) == null) {
+                                newGroupsSizes.put(groupedMessages.groupId, groupedMessages.messages.size());
+                            }
+                            groupedMessages.messages.remove(obj);
+                        }
+                    }
+                    org.telegram.messenger.patatagram.deleted.DeletedMessageEntry entry =
+                            org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                                    .onMessageDeletedInChat(currentAccount, dialog_id, obj);
+                    obj.applyPatataDeletedState(entry);
+                    refreshPatataDeletedMessagesInChat();
+                    updated = true;
+                    continue;
                 }
                 obj.deleted = true;
                 if (obj.scheduled && sent) {
@@ -30014,6 +30456,8 @@ public class ChatActivity extends BaseFragment implements
         }
         checkBotCommands();
         updateTitle(false);
+        updatePatataContinuousTranslateButton();
+        refreshPatataContinuousTranslationDisplayModeInChat();
         showGigagroupConvertAlert();
 
         if (pullingDownOffset != 0) {
@@ -30964,7 +31408,7 @@ public class ChatActivity extends BaseFragment implements
             allowPin = false;
         }
         allowPin = allowPin && message.getId() > 0 && (message.messageOwner.action == null || message.messageOwner.action instanceof TLRPC.TL_messageActionEmpty) && !message.isExpiredStory() && message.type != MessageObject.TYPE_STORY_MENTION;
-        boolean noforwards = isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY;
+        boolean noforwards = !org.telegram.messenger.patatagram.PatataConfig.isAllowCopyAndForwardEnabled() && (isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY);
         boolean noforwardsOrPaidMedia = noforwards || message.type == MessageObject.TYPE_PAID_MEDIA;
         boolean allowUnpin = message.getDialogId() != mergeDialogId && allowPin && (pinnedMessageObjects.containsKey(message.getId()) || groupedMessages != null && !groupedMessages.messages.isEmpty() && pinnedMessageObjects.containsKey(groupedMessages.messages.get(0).getId())) && !message.isExpiredStory();
         boolean allowEdit = message.canEditMessage(currentChat) && !chatActivityEnterView.hasAudioToSend() && message.getDialogId() != mergeDialogId && message.type != MessageObject.TYPE_STORY && message.type != MessageObject.TYPE_POLL;
@@ -31990,7 +32434,34 @@ public class ChatActivity extends BaseFragment implements
                         TLRPC.InputPeer inputPeer = selectedObject != null && (selectedObject.isPoll() || selectedObject.isVoiceTranscriptionOpen() || selectedObject.isSponsored() || selectedObject.scheduled || chatMode == MODE_QUICK_REPLIES) ? null : getMessagesController().getInputPeer(dialog_id);
 //                        final boolean shouldTranslateByText = selectedObject != null && (selectedObject.isPoll() || selectedObject.isVoiceTranscriptionOpen() || selectedObject.isSponsored() || selectedObject.scheduled || chatMode == MODE_QUICK_REPLIES);
                         final TL_iv.RichMessage richMessageToTranslate = selectedObject != null && selectedObject.type == MessageObject.TYPE_ARTICLE && selectedObject.messageOwner != null ? selectedObject.messageOwner.rich_message : null;
-                        if (richMessageToTranslate != null) {
+                        if (richMessageToTranslate == null
+                                && org.telegram.messenger.patatagram.PatataConfig.isTranslationEnabled()
+                                && !TextUtils.isEmpty(finalMessageText)
+                                && !TextUtils.isEmpty(finalMessageText.toString().trim())) {
+                            waitForLangDetection.set(false);
+                            cell.setVisibility(View.VISIBLE);
+                            cell.setOnClickListener(e -> {
+                                if (selectedObject == null || i >= options.size() || getParentActivity() == null) {
+                                    return;
+                                }
+                                String fromLang = selectedObject.messageOwner != null ? selectedObject.messageOwner.originalLanguage : null;
+                                ArrayList<TLRPC.MessageEntity> entities = selectedObject.messageOwner != null ? selectedObject.messageOwner.entities : null;
+                                org.telegram.ui.Components.PatataTranslateAlert alert = org.telegram.ui.Components.PatataTranslateAlert.showAlert(
+                                        getParentActivity(),
+                                        this,
+                                        currentAccount,
+                                        inputPeer,
+                                        messageIdToTranslate[0],
+                                        fromLang,
+                                        finalMessageText,
+                                        entities,
+                                        noforwardsOrPaidMedia,
+                                        () -> dimBehindView(false)
+                                );
+                                alert.setDimBehind(false);
+                                closeMenu(false);
+                            });
+                        } else if (richMessageToTranslate != null) {
                             final String fromLang = selectedObject.messageOwner.originalLanguage;
                             cell.setVisibility(View.VISIBLE);
                             cell.setOnClickListener(e -> {
@@ -32312,7 +32783,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                 }
 
-                boolean showNoForwards = (isPeerNoForwards() || message.messageOwner.noforwards && currentUser != null && currentUser.bot) && message.messageOwner.action == null && message.isSent() && !message.isEditing() && chatMode != MODE_SCHEDULED && chatMode != MODE_SAVED && getDialogId() != UserObject.VERIFY;
+                boolean showNoForwards = !org.telegram.messenger.patatagram.PatataConfig.isAllowCopyAndForwardEnabled() && (isPeerNoForwards() || message.messageOwner.noforwards && currentUser != null && currentUser.bot) && message.messageOwner.action == null && message.isSent() && !message.isEditing() && chatMode != MODE_SCHEDULED && chatMode != MODE_SAVED && getDialogId() != UserObject.VERIFY;
                 scrimPopupContainerLayout.addView(popupLayout, LayoutHelper.createLinearRelatively(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT, isReactionsAvailable ? 16 : 0, 0, isReactionsAvailable ? 36 : 0, 0));
                 scrimPopupContainerLayout.setPopupWindowLayout(popupLayout);
                 if (showNoForwards) {
@@ -33771,8 +34242,8 @@ public class ChatActivity extends BaseFragment implements
                     selectedObjectToEditCaption = null;
                     return;
                 }
-                boolean isMusic = selectedObject.isMusic();
-                boolean isDocument = selectedObject.isDocument();
+                boolean isMusic = selectedObject.isMusic() || (selectedObject.isVoice() && org.telegram.messenger.patatagram.PatataConfig.isVoiceToMusicEnabled());
+                boolean isDocument = selectedObject.isDocument() || (selectedObject.isVoice() && org.telegram.messenger.patatagram.PatataConfig.isVoiceToMusicEnabled());
 
                 if (selectedObject.isPoll()) {
                     final TLRPC.Message omsg = selectedObject.messageOwner;
@@ -34401,6 +34872,33 @@ public class ChatActivity extends BaseFragment implements
             case OPTION_FACT_CHECK: {
                 MessageObject msg = selectedObjectGroup != null ? selectedObjectGroup.findPrimaryMessageObject() : selectedObject;
                 FactCheckController.getInstance(currentAccount).openFactCheckEditor(getContext(), getResourceProvider(), msg, false);
+                break;
+            }
+            case OPTION_TRANSCRIBE: {
+                if (selectedObject != null) {
+                    org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController.getInstance()
+                            .toggleTranscription(selectedObject, null);
+                }
+                break;
+            }
+            case OPTION_PATATA_COPY_TRANSCRIPTION: {
+                if (selectedObject != null) {
+                    String textToCopy = org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController.getInstance()
+                            .getCopyableTranscriptionText(selectedObject);
+                    if (!TextUtils.isEmpty(textToCopy) && AndroidUtilities.addToClipboard(textToCopy)) {
+                        BulletinFactory.of(ChatActivity.this).createCopyBulletin(LocaleController.getString(R.string.TextCopied)).show();
+                    }
+                }
+                break;
+            }
+            case OPTION_PATATA_TOGGLE_BLOCKED_MSG: {
+                if (selectedObject != null) {
+                    org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance()
+                            .toggleMessageReveal(selectedObject);
+                    selectedObject.syncPatataBlockedUserMaskState();
+                    refreshPatataBlockedMessagesInChat();
+                    updateVisibleRows();
+                }
                 break;
             }
             case OPTION_WELCOME_REVERT:
@@ -36300,7 +36798,7 @@ public class ChatActivity extends BaseFragment implements
                     builder.setTitleMultipleLines(true);
                 }
                 final int finalTimestamp = timestamp;
-                boolean noforwards = isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards);
+                boolean noforwards = !org.telegram.messenger.patatagram.PatataConfig.isAllowCopyAndForwardEnabled() && (isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards));
                 builder.setItems(noforwards ? new CharSequence[] {LocaleController.getString(R.string.Open)} : new CharSequence[]{LocaleController.getString(R.string.Open), LocaleController.getString(R.string.Copy)}, (dialog, which) -> {
                     if (which == 0) {
                         if (str.startsWith("video?")) {
@@ -36673,7 +37171,7 @@ public class ChatActivity extends BaseFragment implements
         if (url == null || getParentActivity() == null) {
             return;
         }
-        boolean noforwards = isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards);
+        boolean noforwards = !org.telegram.messenger.patatagram.PatataConfig.isAllowCopyAndForwardEnabled() && (isPeerNoForwards() || (messageObject != null && messageObject.messageOwner != null && messageObject.messageOwner.noforwards));
         if (url instanceof URLSpanMono) {
             if (!noforwards || getDialogId() == UserObject.VERIFY) {
                 ((URLSpanMono) url).copyToClipboard();
@@ -36702,7 +37200,17 @@ public class ChatActivity extends BaseFragment implements
             }
         } else if (url instanceof URLSpanNoUnderline) {
             String str = ((URLSpanNoUnderline) url).getURL();
-            if (str != null && str.startsWith("tel:")) {
+            if (org.telegram.messenger.patatagram.PatataBlockedUsersController.isRevealBlockedUrl(str)) {
+                if (messageObject != null) {
+                    org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance().revealMessage(messageObject);
+                    messageObject.syncPatataBlockedUserMaskState();
+                    refreshPatataBlockedMessagesInChat();
+                    updateVisibleRows();
+                }
+                if (cell != null) {
+                    cell.resetPressedLink(-1);
+                }
+            } else if (str != null && str.startsWith("tel:")) {
                 didPressPhoneNumber(cell, url, str.substring(4));
                 if (longPress && cell != null) {
                     cell.resetPressedLink(-1);
@@ -45908,7 +46416,7 @@ public class ChatActivity extends BaseFragment implements
             allowPin = false;
         }
         allowPin = allowPin && message.getId() > 0 && (message.messageOwner.action == null || message.messageOwner.action instanceof TLRPC.TL_messageActionEmpty) && !message.isExpiredStory() && message.type != MessageObject.TYPE_STORY_MENTION;
-        boolean noforwards = isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY;
+        boolean noforwards = !org.telegram.messenger.patatagram.PatataConfig.isAllowCopyAndForwardEnabled() && (isPeerNoForwards() || message.messageOwner.noforwards || getDialogId() == UserObject.VERIFY);
         boolean noforwardsOrPaidMedia = noforwards || message.type == MessageObject.TYPE_PAID_MEDIA;
         boolean allowUnpin = !isEphemeral && message.getDialogId() != mergeDialogId && allowPin && (pinnedMessageObjects.containsKey(message.getId()) || groupedMessages != null && !groupedMessages.messages.isEmpty() && pinnedMessageObjects.containsKey(groupedMessages.messages.get(0).getId())) && !message.isExpiredStory();
         boolean allowEdit = !isEphemeral && message.canEditMessage(currentChat) && !chatActivityEnterView.hasAudioToSend() && message.getDialogId() != mergeDialogId && message.type != MessageObject.TYPE_STORY && message.type != MessageObject.TYPE_POLL;
@@ -46020,6 +46528,7 @@ public class ChatActivity extends BaseFragment implements
                     options.add(OPTION_PIN);
                     icons.add(R.drawable.msg_pin);
                 }
+                appendPatataContextMenuOptions(items, options, icons);
                 if (selectedObject != null && !selectedObject.isEphemeral() && selectedObject.contentType == 0 && ((!TextUtils.isEmpty(selectedObject.getMessageTextToTranslate(groupedMessages, null)) && !selectedObject.isAnimatedEmoji() && !selectedObject.isDice()) || (selectedObject.type == MessageObject.TYPE_ARTICLE && selectedObject.messageOwner != null && selectedObject.messageOwner.rich_message != null && !selectedObject.translated))) {
                     items.add(LocaleController.getString(R.string.TranslateMessage));
                     options.add(OPTION_TRANSLATE);
@@ -46188,7 +46697,7 @@ public class ChatActivity extends BaseFragment implements
                                     icons.add(R.drawable.msg_addbot);
                                 }
                             }
-                        } else if (selectedObject.isMusic() && !noforwardsOrPaidMedia && !selectedObject.isVoiceOnce() && !selectedObject.isRoundOnce()) {
+                        } else if ((selectedObject.isMusic() || (selectedObject.isVoice() && org.telegram.messenger.patatagram.PatataConfig.isVoiceToMusicEnabled())) && !noforwardsOrPaidMedia && !selectedObject.isVoiceOnce() && !selectedObject.isRoundOnce()) {
                             items.add(LocaleController.getString(R.string.SaveToMusic));
                             options.add(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
                             icons.add(R.drawable.msg_download);
@@ -46215,7 +46724,7 @@ public class ChatActivity extends BaseFragment implements
                                 options.add(OPTION_SHARE);
                                 icons.add(R.drawable.msg_shareout);
                             }
-                        } else if (selectedObject.isMusic() && !selectedObject.isVoiceOnce() && !selectedObject.isRoundOnce()) {
+                        } else if ((selectedObject.isMusic() || (selectedObject.isVoice() && org.telegram.messenger.patatagram.PatataConfig.isVoiceToMusicEnabled())) && !selectedObject.isVoiceOnce() && !selectedObject.isRoundOnce()) {
                             items.add(LocaleController.getString(R.string.SaveToMusic));
                             options.add(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
                             icons.add(R.drawable.msg_download);
@@ -46367,6 +46876,7 @@ public class ChatActivity extends BaseFragment implements
                     options.add(OPTION_PIN);
                     icons.add(R.drawable.msg_pin);
                 }
+                appendPatataContextMenuOptions(items, options, icons);
                 if (selectedObject != null && !selectedObject.isEphemeral() && selectedObject.contentType == 0 && ((!TextUtils.isEmpty(selectedObject.getMessageTextToTranslate(selectedObjectGroup, null)) && !selectedObject.isAnimatedEmoji() && !selectedObject.isDice()) || (selectedObject.type == MessageObject.TYPE_ARTICLE && selectedObject.messageOwner != null && selectedObject.messageOwner.rich_message != null && !selectedObject.translated))) {
                     items.add(LocaleController.getString(R.string.TranslateMessage));
                     options.add(OPTION_TRANSLATE);
@@ -46442,7 +46952,7 @@ public class ChatActivity extends BaseFragment implements
                         items.add(LocaleController.getString(R.string.ShareFile));
                         options.add(OPTION_SHARE);
                         icons.add(R.drawable.msg_shareout);
-                    } else if (selectedObject.isMusic() && !selectedObject.isVoiceOnce() && !selectedObject.isRoundOnce()) {
+                    } else if ((selectedObject.isMusic() || (selectedObject.isVoice() && org.telegram.messenger.patatagram.PatataConfig.isVoiceToMusicEnabled())) && !selectedObject.isVoiceOnce() && !selectedObject.isRoundOnce()) {
                         items.add(LocaleController.getString(R.string.SaveToMusic));
                         options.add(OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC);
                         icons.add(R.drawable.msg_download);

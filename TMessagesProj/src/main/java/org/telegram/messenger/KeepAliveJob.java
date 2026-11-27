@@ -21,7 +21,13 @@ public class KeepAliveJob extends JobIntentService {
     private static final Object sync = new Object();
 
     public static void startJob() {
+        if (!org.telegram.messenger.patatagram.PatataConfig.isAllowBackgroundActivity() && ApplicationLoader.mainInterfacePaused) {
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
+            if (!org.telegram.messenger.patatagram.PatataConfig.isAllowBackgroundActivity() && ApplicationLoader.mainInterfacePaused) {
+                return;
+            }
             if (startingJob || countDownLatch != null) {
                 return;
             }

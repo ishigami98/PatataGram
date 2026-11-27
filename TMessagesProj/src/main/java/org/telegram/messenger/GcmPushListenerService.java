@@ -19,6 +19,12 @@ public class GcmPushListenerService extends FirebaseMessagingService {
 
     @Override
     public void onMessageReceived(RemoteMessage message) {
+        if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().shouldBlockBackgroundPush()) {
+            if (BuildVars.LOGS_ENABLED) {
+                FileLog.d("FCM message ignored due to PatataGram Deep Sleep");
+            }
+            return;
+        }
         String from = message.getFrom();
         Map<String, String> data = message.getData();
         long time = message.getSentTime();
@@ -32,6 +38,10 @@ public class GcmPushListenerService extends FirebaseMessagingService {
 
     @Override
     public void onNewToken(@NonNull String token) {
+        if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().shouldBlockBackgroundPush()) {
+            SharedConfig.pushString = token;
+            return;
+        }
         AndroidUtilities.runOnUIThread(() -> {
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("Refreshed FCM token: " + token);

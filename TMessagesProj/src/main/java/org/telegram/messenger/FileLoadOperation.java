@@ -299,7 +299,7 @@ public class FileLoadOperation {
     }
 
     private void updateParams() {
-        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams) && !forceSmallChunk) {
+        if ((preloadPrefixSize > 0 || MessagesController.getInstance(currentAccount).getfileExperimentalParams || org.telegram.messenger.patatagram.network.PatataTransferOptimizer.isActive()) && !forceSmallChunk) {
             downloadChunkSizeBig = 1024 * 512;
             maxDownloadRequests = 8;
             maxDownloadRequestsBig = 8;
@@ -859,8 +859,16 @@ public class FileLoadOperation {
                 currentMaxDownloadRequests = maxDownloadRequestsAnimation;
             } else {
                 boolean bigChunk = totalBytesCount >= bigFileSizeFrom;
-                currentDownloadChunkSize = bigChunk ? downloadChunkSizeBig : downloadChunkSize;
-                currentMaxDownloadRequests = bigChunk ? maxDownloadRequestsBig : maxDownloadRequests;
+                int defaultChunk = bigChunk ? downloadChunkSizeBig : downloadChunkSize;
+                int defaultMaxReqs = bigChunk ? maxDownloadRequestsBig : maxDownloadRequests;
+                currentDownloadChunkSize = org.telegram.messenger.patatagram.network.PatataTransferOptimizer
+                        .getOptimalDownloadChunkSize(totalBytesCount, forceSmallChunk, isCdn, defaultChunk);
+                currentMaxDownloadRequests = org.telegram.messenger.patatagram.network.PatataTransferOptimizer
+                        .getOptimalMaxDownloadRequests(totalBytesCount, forceSmallChunk, defaultMaxReqs);
+                downloadConnectionsCount = org.telegram.messenger.patatagram.network.PatataTransferOptimizer
+                        .getOptimalDownloadConnectionsCount(UserConfig.getInstance(currentAccount).isPremium(), totalBytesCount);
+
+
                 // Keep special download paths on their existing scheduling policy.
                 // Snapshot the policy for this operation, including its connection pool.
                 useDownloadByteBudget = !MessagesController.getInstance(currentAccount).downloadImprovementKillswitch &&
@@ -868,8 +876,8 @@ public class FileLoadOperation {
                         !isPreloadVideoOperation && !supportsPreloading && preloadPrefixSize == 0;
                 if (useDownloadByteBudget) {
                     boolean premium = UserConfig.getInstance(currentAccount).isPremium();
-                    downloadConnectionsCount = premium ? ConnectionsManager.DownloadConnectionsCount : 2;
-                    int byteBudget = (premium ? 16 : 2) * 1024 * 1024;
+                    downloadConnectionsCount = org.telegram.messenger.patatagram.network.PatataTransferOptimizer.getOptimalDownloadConnectionsCount(premium, totalBytesCount);
+                    int byteBudget = org.telegram.messenger.patatagram.network.PatataTransferOptimizer.getOptimalDownloadByteBudget(premium);
                     currentMaxDownloadRequests = byteBudget / currentDownloadChunkSize;
                 }
             }
@@ -1180,6 +1188,9 @@ public class FileLoadOperation {
                                 long end = filePartsStream.readLong();
                                 notLoadedBytesRanges.add(new Range(start, end));
                                 notRequestedBytesRanges.add(new Range(start, end));
+                                if (currentDownloadChunkSize > 1024 * 32 && (start % currentDownloadChunkSize) != 0) {
+                                    currentDownloadChunkSize = 1024 * 32;
+                                }
                             }
                         }
                     }
@@ -2582,6 +2593,9 @@ public class FileLoadOperation {
                         processRequestResult(requestInfo, error);
                     } else {
                         isCdn = true;
+                        if (currentDownloadChunkSize > cdnChunkCheckSize) {
+                            currentDownloadChunkSize = cdnChunkCheckSize;
+                        }
                         if (notCheckedCdnRanges == null) {
                             notCheckedCdnRanges = new ArrayList<>();
                             notCheckedCdnRanges.add(new Range(0, maxCdnParts));

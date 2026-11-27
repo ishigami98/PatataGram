@@ -1732,6 +1732,9 @@ public class SharedConfig {
     }
 
     public static boolean canBlurChat() {
+        if (org.telegram.messenger.patatagram.PatataConfig.isLiquidGlassEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return true;
+        }
         return getDevicePerformanceClass() >= (Build.VERSION.SDK_INT >= 31 ? PERFORMANCE_CLASS_AVERAGE : PERFORMANCE_CLASS_HIGH) || BuildVars.DEBUG_PRIVATE_VERSION;
     }
 

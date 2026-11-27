@@ -963,16 +963,18 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
     @Override
     public void onRequestPermissionsResultFragment(int requestCode, String[] permissions, int[] grantResults) {
-        if (permissions.length == 0 || grantResults.length == 0) return;
-
-        boolean granted = grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (requestCode == 6) {
             checkPermissions = false;
             if (currentViewNum == VIEW_PHONE_INPUT) {
-                ((PhoneView)views[currentViewNum]).confirmedNumber = true;
+                ((PhoneView) views[currentViewNum]).confirmedNumber = true;
                 views[currentViewNum].onNextPressed(null);
             }
-        } else if (requestCode == BasePermissionsActivity.REQUEST_CODE_CALLS) {
+            return;
+        }
+        if (permissions.length == 0 || grantResults.length == 0) return;
+
+        boolean granted = grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == BasePermissionsActivity.REQUEST_CODE_CALLS) {
             checkShowPermissions = false;
             if (currentViewNum == VIEW_PHONE_INPUT) {
                 ((PhoneView) views[currentViewNum]).fillNumber();
@@ -2949,11 +2951,23 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                                         builder.setTopAnimation(resId, 46, false, Theme.getColor(Theme.key_dialogTopBackground));
                                         permissionsDialog = showDialog(builder.create());
                                         confirmedNumber = true;
+                                        if (permissionsDialog == null) {
+                                            try {
+                                                getParentActivity().requestPermissions(permissionsItems.toArray(new String[0]), 6);
+                                            } catch (Exception e) {
+                                                FileLog.e(e);
+                                                checkPermissions = false;
+                                                onNextPressed(code);
+                                            }
+                                        }
                                     } else {
                                         try {
                                             getParentActivity().requestPermissions(permissionsItems.toArray(new String[0]), 6);
                                         } catch (Exception e) {
                                             FileLog.e(e);
+                                            checkPermissions = false;
+                                            confirmedNumber = true;
+                                            onNextPressed(code);
                                         }
                                     }
                                     return;
@@ -3026,11 +3040,23 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             builder.setTopAnimation(resId, 46, false, Theme.getColor(Theme.key_dialogTopBackground));
                             permissionsDialog = showDialog(builder.create());
                             confirmedNumber = true;
+                            if (permissionsDialog == null) {
+                                try {
+                                    getParentActivity().requestPermissions(permissionsItems.toArray(new String[0]), 6);
+                                } catch (Exception e) {
+                                    FileLog.e(e);
+                                    checkPermissions = false;
+                                    onNextPressed(code);
+                                }
+                            }
                         } else {
                             try {
                                 getParentActivity().requestPermissions(permissionsItems.toArray(new String[0]), 6);
                             } catch (Exception e) {
                                 FileLog.e(e);
+                                checkPermissions = false;
+                                confirmedNumber = true;
+                                onNextPressed(code);
                             }
                         }
                         return;
@@ -3182,7 +3208,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             int reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 nextPressed = false;
                 if (error == null) {
-                    if (response instanceof TLRPC.TL_auth_sentCodeSuccess) {
+                    if (response == null) {
+                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString(R.string.ErrorOccurred));
+                    } else if (response instanceof TLRPC.TL_auth_sentCodeSuccess) {
                         final TLRPC.auth_Authorization auth = ((TLRPC.TL_auth_sentCodeSuccess) response).authorization;
                         if (auth instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
                             final TLRPC.TL_auth_authorizationSignUpRequired authorization = (TLRPC.TL_auth_authorizationSignUpRequired) auth;
@@ -3197,7 +3225,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         fillNextCodeParams(params, (TLRPC.auth_SentCode) response);
                     }
                 } else {
-                    if (error.text != null) {
+                    if (error.text != null && !error.text.isEmpty()) {
                         if (error.text.contains("SESSION_PASSWORD_NEEDED")) {
                             TL_account.getPassword req2 = new TL_account.getPassword();
                             ConnectionsManager.getInstance(currentAccount).sendRequest(req2, (response1, error1) -> AndroidUtilities.runOnUIThread(() -> {
@@ -3237,7 +3265,11 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                             needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString("FloodWait", R.string.FloodWait));
                         } else if (error.code != -1000) {
                             AlertsCreator.processError(currentAccount, error, LoginActivity.this, req, phoneInputData.phoneNumber);
+                        } else if (progressRequestId != 0) {
+                            needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString(R.string.ErrorOccurred) + "\n" + error.text);
                         }
+                    } else if (progressRequestId != 0) {
+                        needShowAlert(getString(R.string.RestorePasswordNoEmailTitle), getString(R.string.ErrorOccurred));
                     }
                 }
                 if (!isRequestingFirebaseSms) {

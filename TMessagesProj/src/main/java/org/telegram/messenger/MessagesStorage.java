@@ -5479,6 +5479,9 @@ public class MessagesStorage extends BaseController {
             try {
                 database.beginTransaction();
                 TLRPC.Message message = getMessageWithCustomParamsOnlyInternal(msgId, dialogId);
+                if (!TextUtils.isEmpty(saveFromMessage.voiceTranscription)) {
+                    message.voiceTranscription = saveFromMessage.voiceTranscription;
+                }
                 message.voiceTranscriptionOpen = saveFromMessage.voiceTranscriptionOpen;
                 message.voiceTranscriptionRated = saveFromMessage.voiceTranscriptionRated;
                 message.voiceTranscriptionFinal = saveFromMessage.voiceTranscriptionFinal;
@@ -11904,6 +11907,10 @@ public class MessagesStorage extends BaseController {
                 }
             }
             if (messages != null && mode == ChatActivity.MODE_DEFAULT) {
+                if (org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.isCaptureActive()) {
+                    org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                            .onMessagesReceived(currentAccount, messages);
+                }
                 int currentTime = -1;
                 for (int i = 0; i < messages.size(); ++i) {
                     TLRPC.Message msg = messages.get(i);
@@ -14631,22 +14638,30 @@ public class MessagesStorage extends BaseController {
                                 }
                             }
                         }
-                        if (!DialogObject.isEncryptedDialog(did) && !deleteFiles && did != currentUser) {
+                        boolean needOriginalDeserialize = DialogObject.isEncryptedDialog(did) || deleteFiles || did == currentUser;
+                        boolean needPatataDeletedLog = org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.isCaptureActive() && !DialogObject.isEncryptedDialog(did);
+                        if (!needOriginalDeserialize && !needPatataDeletedLog) {
                             continue;
                         }
                         NativeByteBuffer data = cursor.byteBufferValue(1);
                         if (data != null) {
                             TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
-                            message.readAttachPath(data, currentUser);
-                            if (deletedMessages != null) {
+                            if (message != null) {
+                                message.readAttachPath(data, currentUser);
+                            }
+                            if (needOriginalDeserialize && deletedMessages != null && message != null) {
                                 deletedMessages.add(message);
                             }
                             data.reuse();
-                            if (DialogObject.isEncryptedDialog(did) || deleteFiles) {
+                            if (needPatataDeletedLog) {
+                                org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                                        .onMessageBeingDeletedFromStorage(currentAccount, currentUser, did, mid, message);
+                            }
+                            if (message != null && (DialogObject.isEncryptedDialog(did) || (deleteFiles && (!needPatataDeletedLog || !org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.isMessageCompatibleForCapture(did, message))))) {
                                 addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
                             }
 
-                            if (did == currentUser) {
+                            if (did == currentUser && message != null) {
                                 long savedDialogId = MessageObject.getSavedDialogId(currentUser, message);
                                 if (savedDialogId != 0) {
                                     ArrayList<Integer> mids2 = savedMessagesByDialogs.get(savedDialogId);
@@ -14664,6 +14679,12 @@ public class MessagesStorage extends BaseController {
                 }
                 cursor.dispose();
                 cursor = null;
+                if (org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.isCaptureActive()) {
+                    org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                            .onMessagesDeletedByDialogMap(currentAccount, messagesByDialogs);
+                    org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                            .onRawMessageIdsDeleted(currentAccount, dialogId, messages);
+                }
 
                 ArrayList<TopicKey> topicsToDelete = null;
 
@@ -14684,7 +14705,15 @@ public class MessagesStorage extends BaseController {
                             TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
                             message.readAttachPath(data, getUserConfig().clientUserId);
                             data.reuse();
-                            addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
+                            if (org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.isCaptureActive() && !DialogObject.isEncryptedDialog(did)) {
+                                org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                                        .onMessageBeingDeletedFromStorage(currentAccount, currentUser, did, mid, message);
+                            }
+                            if (!org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.isCaptureActive()
+                                    || DialogObject.isEncryptedDialog(did)
+                                    || !org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.isMessageCompatibleForCapture(did, message)) {
+                                addFilesToDelete(message, filesToDelete, idsToDelete, namesToDelete, false);
+                            }
                             if (message.action instanceof TLRPC.TL_messageActionTopicCreate) {
                                 if (topicsToDelete == null) {
                                     topicsToDelete = new ArrayList<>();

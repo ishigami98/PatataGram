@@ -445,7 +445,7 @@ public class FileLoader extends BaseController {
                         }
                         if (small) {
                             currentUploadSmallOperationsCount--;
-                            if (currentUploadSmallOperationsCount < 1) {
+                            if (currentUploadSmallOperationsCount < org.telegram.messenger.patatagram.network.PatataTransferOptimizer.getMaxConcurrentFileUploads(true)) {
                                 FileUploadOperation operation12 = uploadSmallOperationQueue.poll();
                                 if (operation12 != null) {
                                     currentUploadSmallOperationsCount++;
@@ -481,7 +481,7 @@ public class FileLoader extends BaseController {
                         }
                         if (small) {
                             currentUploadSmallOperationsCount--;
-                            if (currentUploadSmallOperationsCount < 1) {
+                            if (currentUploadSmallOperationsCount < org.telegram.messenger.patatagram.network.PatataTransferOptimizer.getMaxConcurrentFileUploads(true)) {
                                 FileUploadOperation operation1 = uploadSmallOperationQueue.poll();
                                 if (operation1 != null) {
                                     currentUploadSmallOperationsCount++;
@@ -509,7 +509,7 @@ public class FileLoader extends BaseController {
                 }
             });
             if (small) {
-                if (currentUploadSmallOperationsCount < 1) {
+                if (currentUploadSmallOperationsCount < org.telegram.messenger.patatagram.network.PatataTransferOptimizer.getMaxConcurrentFileUploads(true)) {
                     currentUploadSmallOperationsCount++;
                     operation.start();
                 } else {

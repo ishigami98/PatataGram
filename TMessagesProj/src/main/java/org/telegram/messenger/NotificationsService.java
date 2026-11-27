@@ -23,6 +23,10 @@ public class NotificationsService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!org.telegram.messenger.patatagram.PatataConfig.isAllowBackgroundActivity()) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         return START_STICKY;
     }
 
@@ -33,6 +37,9 @@ public class NotificationsService extends Service {
 
     public void onDestroy() {
         super.onDestroy();
+        if (!org.telegram.messenger.patatagram.PatataConfig.isAllowBackgroundActivity()) {
+            return;
+        }
         SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
         if (preferences.getBoolean("pushService", true)) {
             Intent intent = new Intent("org.telegram.start");

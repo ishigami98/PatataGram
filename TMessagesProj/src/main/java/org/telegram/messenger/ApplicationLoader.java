@@ -213,6 +213,12 @@ public class ApplicationLoader extends Application {
                     }
 
                     boolean isSlow = isConnectionSlow();
+                    if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
+                        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                            FileLoader.getInstance(a).onNetworkChanged(isSlow);
+                        }
+                        return;
+                    }
                     for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                         ConnectionsManager.getInstance(a).checkConnection();
                         FileLoader.getInstance(a).onNetworkChanged(isSlow);
@@ -340,6 +346,7 @@ public class ApplicationLoader extends Application {
                 }
             }
         };
+        org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().init();
         if (BuildConfig.DEBUG_VERSION) {
             new ANRDetector(FileLog::dumpANR);
         }
@@ -365,6 +372,13 @@ public class ApplicationLoader extends Application {
     });
 
     public static void startPushService() {
+        if (!org.telegram.messenger.patatagram.PatataConfig.isAllowBackgroundActivity()) {
+            try {
+                applicationContext.stopService(new Intent(applicationContext, NotificationsService.class));
+            } catch (Throwable ignore) {
+            }
+            return;
+        }
         SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
         boolean enabled;
         if (preferences.contains("pushService")) {

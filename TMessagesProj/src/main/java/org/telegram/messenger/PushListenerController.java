@@ -95,11 +95,22 @@ public class PushListenerController {
 
     public static void processRemoteMessage(@PushType int pushType, String data, long time) {
         String tag = pushType == PUSH_TYPE_FIREBASE ? "FCM" : "HCM";
+        if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().shouldBlockBackgroundPush()) {
+            if (BuildVars.LOGS_ENABLED) {
+                FileLog.d(tag + " IGNORED DUE TO PATATAGRAM DEEP SLEEP");
+            }
+            countDownLatch.countDown();
+            return;
+        }
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d(tag + " PRE START PROCESSING");
         }
         long receiveTime = SystemClock.elapsedRealtime();
         AndroidUtilities.runOnUIThread(() -> {
+            if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().shouldBlockBackgroundPush()) {
+                countDownLatch.countDown();
+                return;
+            }
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d(tag + " PRE INIT APP");
             }
@@ -108,6 +119,10 @@ public class PushListenerController {
                 FileLog.d(tag + " POST INIT APP");
             }
             Utilities.stageQueue.postRunnable(() -> {
+                if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().shouldBlockBackgroundPush()) {
+                    countDownLatch.countDown();
+                    return;
+                }
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d(tag + " START PROCESSING");
                 }
@@ -1499,16 +1514,18 @@ public class PushListenerController {
                                     messageObject.isLiveStoryPush = loc_key.equals("STORY_LIVE");
                                     messageObject.isStoryMentionPush = loc_key.equals("MESSAGE_STORY_MENTION");
                                     messageObject.isStoryPushHidden = loc_key.equals("STORY_HIDDEN_AUTHOR");
-                                    ArrayList<MessageObject> arrayList = new ArrayList<>();
-                                    arrayList.add(messageObject);
-                                    canRelease = false;
-                                    FileLog.d("PushListenerController push notification to NotificationsController of " + messageOwner.dialog_id);
-                                    if (!messageObject.isStoryReactionPush && !messageObject.isReactionPush && !messageObject.isStoryMentionPush && !messageObject.isStoryPush && !messageObject.isStoryPushHidden && !mention && !pinned && msg_id > 0) {
-                                        final long did = dialogId;
-                                        final int mid = msg_id;
-                                        AndroidUtilities.runOnUIThread(() -> MessagesController.getInstance(accountFinal).reportMessageDelivery(did, mid, true));
+                                    if (!org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().shouldBlockBackgroundPush()) {
+                                        ArrayList<MessageObject> arrayList = new ArrayList<>();
+                                        arrayList.add(messageObject);
+                                        canRelease = false;
+                                        FileLog.d("PushListenerController push notification to NotificationsController of " + messageOwner.dialog_id);
+                                        if (!messageObject.isStoryReactionPush && !messageObject.isReactionPush && !messageObject.isStoryMentionPush && !messageObject.isStoryPush && !messageObject.isStoryPushHidden && !mention && !pinned && msg_id > 0) {
+                                            final long did = dialogId;
+                                            final int mid = msg_id;
+                                            AndroidUtilities.runOnUIThread(() -> MessagesController.getInstance(accountFinal).reportMessageDelivery(did, mid, true));
+                                        }
+                                        NotificationsController.getInstance(currentAccount).processNewMessages(arrayList, true, true, countDownLatch);
                                     }
-                                    NotificationsController.getInstance(currentAccount).processNewMessages(arrayList, true, true, countDownLatch);
                                 }
                             } else if ("CONF_CALL_MISSED".equalsIgnoreCase(loc_key)) {
                                 final long call_id = custom.getLong("call_id");
@@ -1520,12 +1537,16 @@ public class PushListenerController {
                         countDownLatch.countDown();
                     }
 
-                    ConnectionsManager.onInternalPushReceived(currentAccount);
-                    ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
-                } catch (Throwable e) {
-                    if (currentAccount != -1) {
+                    if (!org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
                         ConnectionsManager.onInternalPushReceived(currentAccount);
                         ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
+                    }
+                } catch (Throwable e) {
+                    if (currentAccount != -1) {
+                        if (!org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
+                            ConnectionsManager.onInternalPushReceived(currentAccount);
+                            ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
+                        }
                         countDownLatch.countDown();
                     } else {
                         onDecryptError();

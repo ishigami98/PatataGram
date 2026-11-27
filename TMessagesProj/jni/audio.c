@@ -1125,3 +1125,235 @@ JNIEXPORT jboolean Java_org_telegram_messenger_MediaController_joinOpusFiles(JNI
     (*env)->ReleaseStringUTFChars(env, dest, destStr);
     return result == 1;
 }
+
+JNIEXPORT jbyteArray JNICALL Java_org_telegram_messenger_patatagram_transcription_PatataVoiceTranscriptionController_nativeDecodeAudioToPcm16k(JNIEnv *env, jclass clazz, jstring pathJStr) {
+    if (pathJStr == NULL) {
+        return NULL;
+    }
+    const char *path = (*env)->GetStringUTFChars(env, pathJStr, 0);
+    if (path == NULL) {
+        return NULL;
+    }
+
+    const size_t maxOutSamples = 16000 * 300; // Max 5 minutes at 16 kHz mono
+    int error = OPUS_OK;
+    OggOpusFile *opusFile = op_open_file(path, &error);
+    if (opusFile != NULL && error == OPUS_OK) {
+        ogg_int64_t total48k = op_pcm_total(opusFile, -1);
+        size_t initialCap = (total48k > 0 && (size_t)(total48k / 3 + 1024) <= maxOutSamples)
+                ? (size_t)(total48k / 3 + 1024)
+                : (16000 * 30);
+        if (initialCap < 4096) {
+            initialCap = 4096;
+        }
+
+        int16_t *outSamples = (int16_t *)malloc(initialCap * sizeof(int16_t));
+        int16_t *readBuf = (int16_t *)malloc(5760 * 8 * sizeof(int16_t));
+        if (outSamples == NULL || readBuf == NULL) {
+            if (outSamples) free(outSamples);
+            if (readBuf) free(readBuf);
+            op_free(opusFile);
+            (*env)->ReleaseStringUTFChars(env, pathJStr, path);
+            return NULL;
+        }
+
+        size_t outCount = 0;
+        size_t outCap = initialCap;
+        int32_t decimateAccum = 0;
+        int decimateStep = 0;
+
+        while (outCount < maxOutSamples) {
+            int li = -1;
+            int samplesPerChannel = op_read(opusFile, readBuf, 5760 * 2, &li);
+            if (samplesPerChannel == OP_HOLE) {
+                continue;
+            }
+            if (samplesPerChannel <= 0) {
+                break;
+            }
+            const OpusHead *head = op_head(opusFile, li);
+            int channels = (head != NULL && head->channel_count > 0) ? head->channel_count : 1;
+
+            for (int i = 0; i < samplesPerChannel; i++) {
+                int32_t frameSum = 0;
+                for (int c = 0; c < channels; c++) {
+                    frameSum += readBuf[i * channels + c];
+                }
+                decimateAccum += (frameSum / channels);
+                decimateStep++;
+                if (decimateStep == 3) {
+                    if (outCount >= outCap) {
+                        size_t newCap = outCap * 2;
+                        if (newCap > maxOutSamples) {
+                            newCap = maxOutSamples;
+                        }
+                        if (newCap <= outCap) {
+                            break;
+                        }
+                        int16_t *grown = (int16_t *)realloc(outSamples, newCap * sizeof(int16_t));
+                        if (grown == NULL) {
+                            break;
+                        }
+                        outSamples = grown;
+                        outCap = newCap;
+                    }
+                    int32_t avg = decimateAccum / 3;
+                    if (avg > 32767) avg = 32767;
+                    if (avg < -32768) avg = -32768;
+                    outSamples[outCount++] = (int16_t)avg;
+                    decimateAccum = 0;
+                    decimateStep = 0;
+                }
+            }
+        }
+
+        free(readBuf);
+        op_free(opusFile);
+
+        jbyteArray result = NULL;
+        if (outCount > 0) {
+            jsize byteLen = (jsize)(outCount * sizeof(int16_t));
+            result = (*env)->NewByteArray(env, byteLen);
+            if (result != NULL) {
+                (*env)->SetByteArrayRegion(env, result, 0, byteLen, (const jbyte *)outSamples);
+            }
+        }
+        free(outSamples);
+        (*env)->ReleaseStringUTFChars(env, pathJStr, path);
+        return result;
+    }
+    if (opusFile != NULL) {
+        op_free(opusFile);
+    }
+
+    // Fallback via FFmpeg (libavformat / libavcodec) for non-Ogg files (e.g. MP4 video notes or M4A)
+    AVFormatContext *formatContext = avformat_alloc_context();
+    if (formatContext == NULL) {
+        (*env)->ReleaseStringUTFChars(env, pathJStr, path);
+        return NULL;
+    }
+    if (avformat_open_input(&formatContext, path, NULL, NULL) != 0) {
+        avformat_free_context(formatContext);
+        (*env)->ReleaseStringUTFChars(env, pathJStr, path);
+        return NULL;
+    }
+    if (avformat_find_stream_info(formatContext, NULL) < 0) {
+        avformat_close_input(&formatContext);
+        (*env)->ReleaseStringUTFChars(env, pathJStr, path);
+        return NULL;
+    }
+    AVCodec *codec = NULL;
+    int audioStreamIndex = av_find_best_stream(formatContext, AVMEDIA_TYPE_AUDIO, -1, -1, &codec, 0);
+    if (audioStreamIndex < 0 || codec == NULL) {
+        avformat_close_input(&formatContext);
+        (*env)->ReleaseStringUTFChars(env, pathJStr, path);
+        return NULL;
+    }
+    AVCodecContext *codecContext = avcodec_alloc_context3(codec);
+    if (codecContext == NULL) {
+        avformat_close_input(&formatContext);
+        (*env)->ReleaseStringUTFChars(env, pathJStr, path);
+        return NULL;
+    }
+    if (avcodec_parameters_to_context(codecContext, formatContext->streams[audioStreamIndex]->codecpar) < 0 ||
+        avcodec_open2(codecContext, codec, NULL) < 0) {
+        avcodec_free_context(&codecContext);
+        avformat_close_input(&formatContext);
+        (*env)->ReleaseStringUTFChars(env, pathJStr, path);
+        return NULL;
+    }
+
+    int inSampleRate = codecContext->sample_rate > 0 ? codecContext->sample_rate : 48000;
+    int channels = codecContext->ch_layout.nb_channels > 0 ? codecContext->ch_layout.nb_channels : 1;
+    size_t outCap = 16000 * 30;
+    size_t outCount = 0;
+    int16_t *outSamples = (int16_t *)malloc(outCap * sizeof(int16_t));
+    AVFrame *frame = av_frame_alloc();
+    AVPacket packet;
+    double step = (double)inSampleRate / 16000.0;
+    double srcPos = 0.0;
+
+    if (outSamples != NULL && frame != NULL) {
+        while (av_read_frame(formatContext, &packet) >= 0 && outCount < maxOutSamples) {
+            if (packet.stream_index == audioStreamIndex) {
+                int response = avcodec_send_packet(codecContext, &packet);
+                while (response >= 0 && outCount < maxOutSamples) {
+                    response = avcodec_receive_frame(codecContext, frame);
+                    if (response == AVERROR(EAGAIN) || response == AVERROR_EOF || response < 0) {
+                        break;
+                    }
+                    const int is_planar = av_sample_fmt_is_planar(codecContext->sample_fmt);
+                    const int sample_size = av_get_bytes_per_sample(codecContext->sample_fmt);
+                    int nb = frame->nb_samples;
+                    while ((int)srcPos < nb && outCount < maxOutSamples) {
+                        int idx = (int)srcPos;
+                        int32_t sum = 0;
+                        for (int c = 0; c < channels; c++) {
+                            uint8_t *data = is_planar
+                                    ? (frame->data[c] + idx * sample_size)
+                                    : (frame->data[0] + (idx * channels + c) * sample_size);
+                            int16_t val = 0;
+                            switch (codecContext->sample_fmt) {
+                                case AV_SAMPLE_FMT_S16:
+                                case AV_SAMPLE_FMT_S16P:
+                                    val = *(int16_t *)data;
+                                    break;
+                                case AV_SAMPLE_FMT_FLT:
+                                case AV_SAMPLE_FMT_FLTP: {
+                                    float f = *(float *)data * 32767.0f;
+                                    if (f > 32767.0f) f = 32767.0f;
+                                    if (f < -32768.0f) f = -32768.0f;
+                                    val = (int16_t)f;
+                                    break;
+                                }
+                                case AV_SAMPLE_FMT_U8:
+                                case AV_SAMPLE_FMT_U8P:
+                                    val = (int16_t)((*(uint8_t *)data - 128) * 256);
+                                    break;
+                                default:
+                                    break;
+                            }
+                            sum += val;
+                        }
+                        if (outCount >= outCap) {
+                            size_t newCap = outCap * 2;
+                            if (newCap > maxOutSamples) newCap = maxOutSamples;
+                            if (newCap <= outCap) break;
+                            int16_t *grown = (int16_t *)realloc(outSamples, newCap * sizeof(int16_t));
+                            if (grown == NULL) break;
+                            outSamples = grown;
+                            outCap = newCap;
+                        }
+                        outSamples[outCount++] = (int16_t)(sum / channels);
+                        srcPos += step;
+                    }
+                    srcPos -= nb;
+                    if (srcPos < 0.0) srcPos = 0.0;
+                }
+            }
+            av_packet_unref(&packet);
+        }
+    }
+
+    if (frame != NULL) av_frame_free(&frame);
+    avcodec_free_context(&codecContext);
+    avformat_close_input(&formatContext);
+    (*env)->ReleaseStringUTFChars(env, pathJStr, path);
+
+    jbyteArray result = NULL;
+    if (outSamples != NULL) {
+        if (outCount > 0) {
+            jsize byteLen = (jsize)(outCount * sizeof(int16_t));
+            result = (*env)->NewByteArray(env, byteLen);
+            if (result != NULL) {
+                (*env)->SetByteArrayRegion(env, result, 0, byteLen, (const jbyte *)outSamples);
+            }
+        }
+        free(outSamples);
+    }
+    return result;
+}
+
+JNIEXPORT jbyteArray JNICALL Java_org_telegram_messenger_yulexgram_transcription_YulexVoiceTranscriptionController_nativeDecodeAudioToPcm16k(JNIEnv *env, jclass clazz, jstring pathJStr) {
+    return Java_org_telegram_messenger_patatagram_transcription_PatataVoiceTranscriptionController_nativeDecodeAudioToPcm16k(env, clazz, pathJStr);
+}

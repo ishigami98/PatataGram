@@ -288,6 +288,9 @@ public class ConnectionsManager extends BaseController {
     }
 
     public boolean isPushConnectionEnabled() {
+        if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
+            return false;
+        }
         SharedPreferences preferences = MessagesController.getGlobalNotificationsSettings();
         if (preferences.contains("pushConnection")) {
             return preferences.getBoolean("pushConnection", true);
@@ -396,6 +399,23 @@ public class ConnectionsManager extends BaseController {
     }
 
     private void sendRequestInternal(TLObject object, RequestDelegate onComplete, RequestDelegateTimestamp onCompleteTimestamp, QuickAckDelegate onQuickAck, WriteToSocketDelegate onWriteToSocket, int flags, int datacenterId, int connectionType, boolean immediate, int requestToken) {
+        if (object != null) {
+            if ((object instanceof TLRPC.TL_messages_setTyping || object instanceof TLRPC.TL_messages_setEncryptedTyping)
+                    && org.telegram.messenger.patatagram.PatataConfig.isGhostHideTypingEnabled()) {
+                object.freeResources();
+                return;
+            }
+            if ((object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_readStories
+                    || object instanceof org.telegram.tgnet.tl.TL_stories.TL_stories_incrementStoryViews)
+                    && org.telegram.messenger.patatagram.PatataConfig.isGhostHideStoryViewsEnabled()) {
+                object.freeResources();
+                return;
+            }
+            if (object instanceof org.telegram.tgnet.tl.TL_account.updateStatus
+                    && org.telegram.messenger.patatagram.PatataConfig.isGhostHideOnlineEnabled()) {
+                ((org.telegram.tgnet.tl.TL_account.updateStatus) object).offline = true;
+            }
+        }
         if (BuildVars.LOGS_ENABLED) {
             FileLog.d("send request " + object + " with token = " + requestToken);
         }
@@ -638,6 +658,10 @@ public class ConnectionsManager extends BaseController {
             FileLog.d("selected ip strategy " + selectedStrategy);
         }
         native_setIpStrategy(currentAccount, selectedStrategy);
+        if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
+            native_setNetworkAvailable(currentAccount, false, ApplicationLoader.getCurrentNetworkType(), false);
+            return;
+        }
         native_setNetworkAvailable(currentAccount, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), ApplicationLoader.isConnectionSlow());
     }
 
@@ -688,7 +712,8 @@ public class ConnectionsManager extends BaseController {
             packageId = "";
         }
 
-        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, enablePushConnection, ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
+        boolean isRestrictedBg = org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground();
+        native_init(currentAccount, version, layer, apiId, deviceModel, systemVersion, appVersion, langCode, systemLangCode, configPath, logPath, regId, cFingerprint, installer, packageId, timezoneOffset, userId, userPremium, !isRestrictedBg && enablePushConnection, !isRestrictedBg && ApplicationLoader.isNetworkOnline(), ApplicationLoader.getCurrentNetworkType(), SharedConfig.measureDevicePerformanceClass());
         checkConnection();
     }
 
@@ -734,6 +759,9 @@ public class ConnectionsManager extends BaseController {
     }
 
     public void resumeNetworkMaybe() {
+        if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
+            return;
+        }
         native_resumeNetwork(currentAccount, true);
     }
 
@@ -792,6 +820,9 @@ public class ConnectionsManager extends BaseController {
             if (appPaused) {
                 return;
             }
+            if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
+                return;
+            }
             if (BuildVars.LOGS_ENABLED) {
                 FileLog.d("reset app pause time");
             }
@@ -799,8 +830,39 @@ public class ConnectionsManager extends BaseController {
                 getContactsController().checkContacts();
             }
             lastPauseTime = 0;
+            checkConnection();
             native_resumeNetwork(currentAccount, false);
         }
+    }
+
+    public void forcePauseForBackgroundSaver() {
+        appPaused = true;
+        if (lastPauseTime == 0) {
+            lastPauseTime = System.currentTimeMillis();
+        }
+        native_setPushConnectionEnabled(currentAccount, false);
+        native_pauseNetwork(currentAccount);
+        native_setNetworkAvailable(currentAccount, false, ApplicationLoader.getCurrentNetworkType(), false);
+        Utilities.stageQueue.postRunnable(() -> {
+            try {
+                int dcId = native_getCurrentDatacenterId(currentAccount);
+                if (dcId != 0) {
+                    native_discardConnection(currentAccount, dcId, ConnectionTypeGeneric);
+                    native_discardConnection(currentAccount, dcId, ConnectionTypePush);
+                }
+            } catch (Throwable ignore) {
+            }
+        });
+    }
+
+    public void restoreFromBackgroundSaver() {
+        appPaused = false;
+        if (appResumeCount <= 0) {
+            appResumeCount = 1;
+        }
+        lastPauseTime = 0;
+        checkConnection();
+        native_resumeNetwork(currentAccount, false);
     }
 
     @Keep
@@ -829,6 +891,12 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void onUpdate(final int currentAccount) {
+        if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
+            long pauseTime = getInstance(currentAccount).getPauseTime();
+            if (pauseTime != 0 && Math.abs(System.currentTimeMillis() - pauseTime) > 5000) {
+                return;
+            }
+        }
         Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().updateTimerProc());
     }
 
@@ -955,6 +1023,9 @@ public class ConnectionsManager extends BaseController {
     }
 
     public static void onInternalPushReceived(final int currentAccount) {
+        if (org.telegram.messenger.patatagram.PatataBackgroundManager.getInstance().isCurrentlyRestrictedInBackground()) {
+            return;
+        }
         KeepAliveJob.startJob();
     }
 

@@ -257,6 +257,10 @@ public class MessageObject {
     public boolean useCustomPhoto;
     public StringBuilder botButtonsLayout;
     public boolean isRestrictedMessage;
+    public boolean isPatataBlockedUserMasked;
+    public boolean isPatataDeletedMessage;
+    public String patataOriginalDeletedText;
+    public String patataOriginalDeletedMediaType;
     public long loadedFileSize;
     public boolean forceExpired;
     public long actionDeleteGroupEventId = -1;
@@ -3671,8 +3675,222 @@ public class MessageObject {
 
     public boolean translated = false;
     public boolean summarized = false;
+
+    // Estado de traducción continua no destructiva de PatataGram
+    public boolean patataContinuousLoading = false;
+    private boolean patataContinuousDisplayApplied = false;
+    private boolean patataContinuousSkippedSame = false;
+    private int patataAppliedDisplayMode = -1;
+    private String patataContinuousProviderId;
+    private String patataContinuousTargetLang;
+    private String patataContinuousSourceLang;
+    private String patataContinuousTranslatedText;
+    private String patataCombinedText;
+    private ArrayList<TLRPC.MessageEntity> patataCombinedEntities;
+
+    public void setPatataContinuousResult(
+            String providerId,
+            String targetLang,
+            String sourceLang,
+            String translatedText,
+            boolean skippedSame
+    ) {
+        this.patataContinuousProviderId = providerId;
+        this.patataContinuousTargetLang = targetLang;
+        this.patataContinuousSourceLang = sourceLang;
+        this.patataContinuousTranslatedText = translatedText;
+        this.patataContinuousSkippedSame = skippedSame;
+    }
+
+    public boolean isPatataContinuousReadyFor(String providerId, String targetLang) {
+        if (!TextUtils.equals(patataContinuousProviderId, providerId)
+                || !TextUtils.equals(patataContinuousTargetLang, targetLang)) {
+            return false;
+        }
+        return patataContinuousSkippedSame || !TextUtils.isEmpty(patataContinuousTranslatedText);
+    }
+
+    public boolean isPatataContinuousDisplayApplied() {
+        return patataContinuousDisplayApplied;
+    }
+
+    public boolean isPatataContinuousDisplayModeUpToDate() {
+        return !patataContinuousDisplayApplied
+                || patataAppliedDisplayMode == org.telegram.messenger.patatagram.PatataConfig.getTranslationDisplayMode();
+    }
+
+    public boolean syncPatataContinuousTranslationDisplayMode() {
+        if (!patataContinuousDisplayApplied || isPatataContinuousDisplayModeUpToDate()) {
+            return false;
+        }
+        return applyPatataContinuousTranslationDisplay();
+    }
+
+    public boolean applyPatataContinuousTranslationDisplay() {
+        if (messageOwner == null || TextUtils.isEmpty(messageOwner.message)) {
+            return false;
+        }
+        if (patataContinuousSkippedSame || TextUtils.isEmpty(patataContinuousTranslatedText)) {
+            return false;
+        }
+        String orig = messageOwner.message;
+        String effectiveSourceLang = patataContinuousSourceLang;
+        if (org.telegram.messenger.patatagram.translation.PatataTranslationManager.isUnknownLanguageCode(effectiveSourceLang)) {
+            effectiveSourceLang = messageOwner.originalLanguage;
+        }
+        String header = org.telegram.messenger.patatagram.translation.PatataTranslationManager
+                .formatTranslatedIndicatorHeader(effectiveSourceLang);
+        int displayMode = org.telegram.messenger.patatagram.PatataConfig.getTranslationDisplayMode();
+        String combined;
+        ArrayList<TLRPC.MessageEntity> combinedEntities = new ArrayList<>();
+
+        if (displayMode == org.telegram.messenger.patatagram.PatataConfig.TRANSLATE_DISPLAY_ONLY_TRANSLATION) {
+            combined = header + "\n" + patataContinuousTranslatedText;
+            TLRPC.TL_messageEntityBold boldHeader = new TLRPC.TL_messageEntityBold();
+            boldHeader.offset = 0;
+            boldHeader.length = header.length();
+            combinedEntities.add(boldHeader);
+        } else {
+            combined = orig + "\n\n" + header + "\n" + patataContinuousTranslatedText;
+            int quoteOffset = orig.length() + 2;
+            int quoteLen = combined.length() - quoteOffset;
+
+            if (messageOwner.entities != null && !messageOwner.entities.isEmpty()) {
+                combinedEntities.addAll(messageOwner.entities);
+            }
+
+            TLRPC.TL_messageEntityBlockquote quoteEntity = new TLRPC.TL_messageEntityBlockquote();
+            quoteEntity.offset = quoteOffset;
+            quoteEntity.length = quoteLen;
+            quoteEntity.collapsed = false;
+            combinedEntities.add(quoteEntity);
+
+            TLRPC.TL_messageEntityBold boldHeader = new TLRPC.TL_messageEntityBold();
+            boldHeader.offset = quoteOffset;
+            boldHeader.length = header.length();
+            combinedEntities.add(boldHeader);
+        }
+
+        this.patataCombinedText = combined;
+        this.patataCombinedEntities = combinedEntities;
+        this.patataContinuousDisplayApplied = true;
+        this.patataAppliedDisplayMode = displayMode;
+        this.cachedTextHeight = null;
+        this.caption = null;
+        this.layoutCreated = false;
+        this.forceUpdate = true;
+        applyNewText(combined);
+        generateCaption();
+        return true;
+    }
+
+    public boolean clearPatataContinuousTranslationDisplay() {
+        patataContinuousLoading = false;
+        if (!patataContinuousDisplayApplied) {
+            return false;
+        }
+        patataContinuousDisplayApplied = false;
+        patataAppliedDisplayMode = -1;
+        patataCombinedText = null;
+        patataCombinedEntities = null;
+        cachedTextHeight = null;
+        caption = null;
+        layoutCreated = false;
+        forceUpdate = true;
+        if (messageOwner != null && !TextUtils.isEmpty(messageOwner.message)) {
+            applyNewText(messageOwner.message);
+            generateCaption();
+        }
+        return true;
+    }
+
+    public boolean syncPatataBlockedUserMaskState() {
+        boolean shouldMask = org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance().shouldMaskMessage(this);
+        if (shouldMask == isPatataBlockedUserMasked) {
+            return false;
+        }
+        updateMessageText();
+        setType();
+        cachedTextHeight = null;
+        caption = null;
+        layoutCreated = false;
+        generateCaption();
+        generateThumbs(false);
+        checkLayout();
+        forceUpdate = true;
+        return true;
+    }
+
+    public void applyPatataDeletedState(org.telegram.messenger.patatagram.deleted.DeletedMessageEntry entry) {
+        if (entry != null) {
+            applyPatataDeletedState(entry.textContent, entry.mediaType);
+            if (entry.hasPreservedFile() && messageOwner != null) {
+                messageOwner.attachPath = entry.mediaPath;
+                attachPathExists = true;
+                mediaExists = true;
+                refreshPatataDeletedMessageDisplay();
+            }
+        } else {
+            applyPatataDeletedState(null, null);
+        }
+    }
+
+    public void applyPatataDeletedState(String originalText, String originalMediaType) {
+        this.isPatataDeletedMessage = true;
+        if (this.patataOriginalDeletedText == null) {
+            this.patataOriginalDeletedText = originalText != null
+                    ? originalText
+                    : (messageOwner != null && messageOwner.message != null ? messageOwner.message : "");
+        }
+        if (this.patataOriginalDeletedMediaType == null) {
+            this.patataOriginalDeletedMediaType = originalMediaType != null
+                    ? originalMediaType
+                    : org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.describeMediaType(messageOwner);
+        }
+        if (messageOwner != null) {
+            messageOwner.grouped_id = 0;
+            if (messageOwner.media == null) {
+                messageOwner.media = new TLRPC.TL_messageMediaEmpty();
+            }
+            if (messageOwner.attachPath != null && messageOwner.attachPath.length() > 0) {
+                File f = new File(messageOwner.attachPath);
+                if (f.exists() && f.length() > 0) {
+                    attachPathExists = true;
+                    mediaExists = true;
+                }
+            }
+        }
+        refreshPatataDeletedMessageDisplay();
+    }
+
+    public boolean shouldFallbackPatataDeletedMediaToText() {
+        if (!isPatataDeletedMessage) {
+            return false;
+        }
+        return isMediaEmpty();
+    }
+
+    public void refreshPatataDeletedMessageDisplay() {
+        if (!isPatataDeletedMessage) {
+            return;
+        }
+        updateMessageText();
+        setType();
+        cachedTextHeight = null;
+        caption = null;
+        layoutCreated = false;
+        generateCaption();
+        generateThumbs(false);
+        checkMediaExistance(false);
+        checkLayout();
+        forceUpdate = true;
+    }
+
     public boolean updateTranslation(boolean force) {
         boolean replyUpdated = replyMessageObject != null && replyMessageObject != this && replyMessageObject.updateTranslation(force);
+        if (patataContinuousDisplayApplied) {
+            return replyUpdated;
+        }
         TranslateController translateController = MessagesController.getInstance(currentAccount).getTranslateController();
         final TLRPC.TL_textWithEntities translatedText = messageOwner != null ? (messageOwner.voiceTranscriptionOpen ? messageOwner.translatedVoiceTranscription : messageOwner.translatedText) : null;
         final TLRPC.TL_textWithEntities summarizedText = messageOwner != null && messageOwner.summarizedOpen ? messageOwner.summaryText : null;
@@ -5962,10 +6180,21 @@ public class MessageObject {
             }
         } else {
             isRestrictedMessage = false;
+            isPatataBlockedUserMasked = false;
             String restrictionReason = MessagesController.getInstance(currentAccount).getRestrictionReason(messageOwner.restriction_reason);
             if (!TextUtils.isEmpty(restrictionReason)) {
                 messageText = restrictionReason;
                 isRestrictedMessage = true;
+            } else if (isPatataDeletedMessage && shouldFallbackPatataDeletedMediaToText()) {
+                messageText = org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance().buildDeletedMessageCharSequence(this);
+                isRestrictedMessage = true;
+                type = TYPE_TEXT;
+                contentType = 0;
+            } else if (org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance().shouldMaskMessage(this)) {
+                messageText = org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance().buildMaskedMessageCharSequence(!isReply());
+                isRestrictedMessage = true;
+                isPatataBlockedUserMasked = true;
+                type = TYPE_TEXT;
             } else if (messageOwner.rich_message != null) {
                 messageText = formatRichMessage(messageOwner.rich_message, isOutOwner());
                 messageText = AndroidUtilities.replaceNewLines(messageText);
@@ -6647,6 +6876,16 @@ public class MessageObject {
                 contentType = 10;
                 type = TYPE_UNSUPPORTED;
             } else if (isRestrictedMessage) {
+                type = TYPE_TEXT;
+            } else if (isPatataDeletedMessage && shouldFallbackPatataDeletedMediaToText()) {
+                messageText = org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance().buildDeletedMessageCharSequence(this);
+                isRestrictedMessage = true;
+                type = TYPE_TEXT;
+                contentType = 0;
+            } else if (org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance().shouldMaskMessage(this)) {
+                messageText = org.telegram.messenger.patatagram.PatataBlockedUsersController.getInstance().buildMaskedMessageCharSequence(!isReply());
+                isRestrictedMessage = true;
+                isPatataBlockedUserMasked = true;
                 type = TYPE_TEXT;
             } else if (messageOwner.rich_message != null) {
                 type = TYPE_ARTICLE;
@@ -7550,6 +7789,7 @@ public class MessageObject {
     }
 
     public CharSequence getVoiceTranscription() {
+        org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController.getInstance().restorePersistedTranscriptionIfNeeded(this);
         if (messageOwner == null || messageOwner.voiceTranscription == null) {
             return null;
         }
@@ -7565,6 +7805,7 @@ public class MessageObject {
             return ssb;
         }
         CharSequence text = translated && messageOwner.translatedVoiceTranscription != null ? messageOwner.translatedVoiceTranscription.text : messageOwner.voiceTranscription;
+        text = org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController.getInstance().formatTranscriptionForDisplay(this, text);
         if (!TextUtils.isEmpty(text)) {
             text = Emoji.replaceEmoji(text, Theme.chat_msgTextPaint.getFontMetricsInt(), false);
         }
@@ -7591,6 +7832,7 @@ public class MessageObject {
     }
 
     public boolean isVoiceTranscriptionOpen() {
+        org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController.getInstance().restorePersistedTranscriptionIfNeeded(this);
         return (
             messageOwner != null &&
             (isVoice() || isRoundVideo() && TranscribeButton.isVideoTranscriptionOpen(this)) &&
@@ -7665,6 +7907,11 @@ public class MessageObject {
             captionTranslated = true;
             text = messageOwner.translatedText.text;
             entities = messageOwner.translatedText.entities;
+        } else if (patataContinuousDisplayApplied && !TextUtils.isEmpty(patataCombinedText)) {
+            captionSummarized = false;
+            captionTranslated = false;
+            text = patataCombinedText;
+            entities = patataCombinedEntities != null ? patataCombinedEntities : messageOwner.entities;
         } else {
             captionSummarized = false;
             captionTranslated = false;
@@ -7955,6 +8202,9 @@ public class MessageObject {
         if (text == null) {
             return false;
         }
+        if (isPatataBlockedUserMasked || isPatataDeletedMessage) {
+            return true;
+        }
         if (isRestrictedMessage || getMedia(messageOwner) instanceof TLRPC.TL_messageMediaUnsupported) {
             ArrayList<TLRPC.MessageEntity> entities = new ArrayList<>();
             TLRPC.TL_messageEntityItalic entityItalic = new TLRPC.TL_messageEntityItalic();
@@ -8000,6 +8250,9 @@ public class MessageObject {
 
     public ArrayList<TLRPC.MessageEntity> getEntities() {
         if (messageOwner == null) return null;
+        if (patataContinuousDisplayApplied && patataCombinedEntities != null) {
+            return patataCombinedEntities;
+        }
         if (summarized) {
             if (translated && messageOwner.translatedSummaryText != null) {
                 return messageOwner.translatedSummaryText.entities;
@@ -8582,6 +8835,9 @@ public class MessageObject {
     }
 
     private boolean applyEntities() {
+        if (isPatataBlockedUserMasked || isPatataDeletedMessage) {
+            return true;
+        }
         generateLinkDescription();
         spoilLoginCode();
 
@@ -11644,7 +11900,7 @@ public class MessageObject {
     public boolean canForwardMessage() {
         if (isQuickReply()) return false;
         if (type == TYPE_GIFT_STARS || type == TYPE_GIFT_THEME_UPDATE || type == TYPE_SUGGEST_BIRTHDAY || type == TYPE_GIFT_OFFER || type == TYPE_SHARING_OFFER || type == TYPE_COMMUNITY_CHANGED) return false;
-        return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored() && !messageOwner.noforwards;
+        return !(messageOwner instanceof TLRPC.TL_message_secret) && !needDrawBluredPreview() && !isLiveLocation() && type != MessageObject.TYPE_PHONE_CALL && !isSponsored() && (org.telegram.messenger.patatagram.PatataConfig.isAllowCopyAndForwardEnabled() || !messageOwner.noforwards);
     }
 
     public boolean canEditMedia() {
@@ -11974,14 +12230,23 @@ public class MessageObject {
                 }
             }
         } else if (type == TYPE_PHOTO) {
-            TLRPC.PhotoSize currentPhotoObject = FileLoader.getClosestPhotoSizeWithSize(photoThumbs, AndroidUtilities.getPhotoSize(true));
-            if (currentPhotoObject != null) {
-                File file = FileLoader.getInstance(currentAccount).getPathToMessage(messageOwner, useFileDatabaseQueue);
-                if (needDrawBluredPreview()) {
-                    mediaExists = new File(file.getAbsolutePath() + ".enc").exists();
+            if (messageOwner.attachPath != null && messageOwner.attachPath.length() > 0) {
+                File f = new File(messageOwner.attachPath);
+                attachPathExists = f.exists();
+                if (attachPathExists) {
+                    mediaExists = true;
                 }
-                if (!mediaExists) {
-                    mediaExists = file.exists();
+            }
+            if (!mediaExists) {
+                TLRPC.PhotoSize currentPhotoObject = FileLoader.getClosestPhotoSizeWithSize(photoThumbs, AndroidUtilities.getPhotoSize(true));
+                if (currentPhotoObject != null) {
+                    File file = FileLoader.getInstance(currentAccount).getPathToMessage(messageOwner, useFileDatabaseQueue);
+                    if (needDrawBluredPreview()) {
+                        mediaExists = new File(file.getAbsolutePath() + ".enc").exists();
+                    }
+                    if (!mediaExists) {
+                        mediaExists = file.exists();
+                    }
                 }
             }
         }
@@ -12003,10 +12268,19 @@ public class MessageObject {
         if (!mediaExists) {
             TLRPC.Document document = getDocument();
             if (document != null) {
-                if (isWallpaper()) {
-                    mediaExists = FileLoader.getInstance(currentAccount).getPathToAttach(document, null, true, useFileDatabaseQueue).exists();
-                } else {
-                    mediaExists = FileLoader.getInstance(currentAccount).getPathToAttach(document, null, false, useFileDatabaseQueue).exists();
+                if (messageOwner.attachPath != null && messageOwner.attachPath.length() > 0) {
+                    File f = new File(messageOwner.attachPath);
+                    attachPathExists = f.exists();
+                    if (attachPathExists) {
+                        mediaExists = true;
+                    }
+                }
+                if (!mediaExists) {
+                    if (isWallpaper()) {
+                        mediaExists = FileLoader.getInstance(currentAccount).getPathToAttach(document, null, true, useFileDatabaseQueue).exists();
+                    } else {
+                        mediaExists = FileLoader.getInstance(currentAccount).getPathToAttach(document, null, false, useFileDatabaseQueue).exists();
+                    }
                 }
             } else if (type == MessageObject.TYPE_TEXT) {
                 TLRPC.PhotoSize currentPhotoObject = FileLoader.getClosestPhotoSizeWithSize(photoThumbs, AndroidUtilities.getPhotoSize());
@@ -13543,6 +13817,29 @@ public class MessageObject {
         }
         if (summarized) {
             return messageText;
+        }
+        if (patataContinuousDisplayApplied && messageOwner != null && !TextUtils.isEmpty(messageOwner.message)) {
+            if (messageIdToTranslate != null && messageIdToTranslate.length > 0) {
+                messageIdToTranslate[0] = getId();
+            }
+            if (Emoji.fullyConsistsOfEmojis(messageOwner.message)) {
+                return null;
+            }
+            return messageOwner.message;
+        }
+        if (groupedMessages != null && groupedMessages.messages != null) {
+            for (int a = 0, N = groupedMessages.messages.size(); a < N; a++) {
+                MessageObject m = groupedMessages.messages.get(a);
+                if (m != null && m.patataContinuousDisplayApplied && m.messageOwner != null && !TextUtils.isEmpty(m.messageOwner.message)) {
+                    if (messageIdToTranslate != null && messageIdToTranslate.length > 0) {
+                        messageIdToTranslate[0] = m.getId();
+                    }
+                    if (Emoji.fullyConsistsOfEmojis(m.messageOwner.message)) {
+                        return null;
+                    }
+                    return m.messageOwner.message;
+                }
+            }
         }
         CharSequence messageTextToTranslate = null;
         if (type != MessageObject.TYPE_EMOJIS && type != MessageObject.TYPE_ANIMATED_STICKER && type != MessageObject.TYPE_STICKER) {

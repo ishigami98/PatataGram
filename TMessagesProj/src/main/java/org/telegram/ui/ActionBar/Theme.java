@@ -88,6 +88,7 @@ import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MediaDataController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.patatagram.PatataConfig;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
@@ -1520,7 +1521,11 @@ public class Theme {
         }
 
         public String getName() {
-            if ("Blue".equals(name)) {
+            if (PatataConfig.THEME_KEY_TWILIGHT.equals(name)) {
+                return getString(R.string.PatataThemeTwilight);
+            } else if (PatataConfig.THEME_KEY_COTTON_CANDY.equals(name)) {
+                return getString(R.string.PatataThemeCottonCandy);
+            } else if ("Blue".equals(name)) {
                 return getString(R.string.ThemeClassic);
             } else if ("Dark Blue".equals(name)) {
                 return getString(R.string.ThemeDark);
@@ -1646,9 +1651,9 @@ public class Theme {
             if (isDark != UNKNOWN) {
                 return isDark == DARK;
             }
-            if ("Dark Blue".equals(name) || "Night".equals(name)) {
+            if (PatataConfig.THEME_KEY_TWILIGHT.equals(name) || "Dark Blue".equals(name) || "Night".equals(name)) {
                 isDark = DARK;
-            } else if ("Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name)) {
+            } else if (PatataConfig.THEME_KEY_COTTON_CANDY.equals(name) || "Blue".equals(name) || "Arctic Blue".equals(name) || "Day".equals(name)) {
                 isDark = LIGHT;
             }
             if (isDark == UNKNOWN) {
@@ -4016,6 +4021,54 @@ public class Theme {
         themes.add(themeInfo);
         themesDict.put("Night", themeInfo);
 
+        themeInfo = new ThemeInfo();
+        themeInfo.name = PatataConfig.THEME_KEY_COTTON_CANDY;
+        themeInfo.assetName = PatataConfig.ASSET_COTTON_CANDY;
+        themeInfo.previewBackgroundColor = PatataConfig.COLOR_COTTON_BG_SECONDARY;
+        themeInfo.previewInColor = PatataConfig.COLOR_COTTON_BUBBLE_IN;
+        themeInfo.previewOutColor = PatataConfig.COLOR_COTTON_BUBBLE_OUT;
+        themeInfo.sortIndex = -2;
+        themeInfo.setAccentColorOptions(
+                new int[]    { PatataConfig.COLOR_COTTON_ACCENT_PRIMARY, PatataConfig.COLOR_COTTON_ACCENT_SECONDARY },
+                new int[]    { 0x00000000, 0x00000000 },
+                new int[]    { 0x00000000, 0x00000000 },
+                new int[]    { 0x00000000, 0x00000000 },
+                new int[]    { 0x00000000, 0x00000000 },
+                null,
+                null,
+                new int[]    { 0, 1 },
+                new String[] { "", "" },
+                new int[]    { 0, 0 },
+                new int[]    { 0, 0 }
+        );
+        sortAccents(themeInfo);
+        themes.add(currentDayTheme = defaultTheme = themeInfo);
+        themesDict.put(PatataConfig.THEME_KEY_COTTON_CANDY, themeInfo);
+
+        themeInfo = new ThemeInfo();
+        themeInfo.name = PatataConfig.THEME_KEY_TWILIGHT;
+        themeInfo.assetName = PatataConfig.ASSET_TWILIGHT;
+        themeInfo.previewBackgroundColor = PatataConfig.COLOR_TWILIGHT_BG_PRIMARY;
+        themeInfo.previewInColor = PatataConfig.COLOR_TWILIGHT_BUBBLE_IN;
+        themeInfo.previewOutColor = PatataConfig.COLOR_TWILIGHT_BUBBLE_OUT;
+        themeInfo.sortIndex = -1;
+        themeInfo.setAccentColorOptions(
+                new int[]    { PatataConfig.COLOR_TWILIGHT_ACCENT_PRIMARY, PatataConfig.COLOR_TWILIGHT_ACCENT_SECONDARY },
+                new int[]    { 0x00000000, 0x00000000 },
+                new int[]    { 0x00000000, 0x00000000 },
+                new int[]    { 0x00000000, 0x00000000 },
+                new int[]    { 0x00000000, 0x00000000 },
+                null,
+                null,
+                new int[]    { 0, 1 },
+                new String[] { "", "" },
+                new int[]    { 0, 0 },
+                new int[]    { 0, 0 }
+        );
+        sortAccents(themeInfo);
+        themes.add(currentNightTheme = themeInfo);
+        themesDict.put(PatataConfig.THEME_KEY_TWILIGHT, themeInfo);
+
         String themesString = themeConfig.getString("themes2", null);
 
         int remoteVersion = themeConfig.getInt("remote_version", 0);
@@ -4064,6 +4117,20 @@ public class Theme {
         ThemeInfo applyingTheme = null;
         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
         try {
+            if (!PatataConfig.isThemeInitialized()) {
+                preferences.edit()
+                        .putString("theme", PatataConfig.THEME_KEY_COTTON_CANDY)
+                        .putString("nighttheme", PatataConfig.THEME_KEY_TWILIGHT)
+                        .putInt("selectedAutoNightType", AUTO_NIGHT_TYPE_SYSTEM)
+                        .commit();
+                themeConfig.edit()
+                        .putString("lastDayTheme", PatataConfig.THEME_KEY_COTTON_CANDY)
+                        .putString("lastDarkTheme", PatataConfig.THEME_KEY_TWILIGHT)
+                        .commit();
+                PatataConfig.setThemeMode(PatataConfig.THEME_MODE_SYSTEM);
+                PatataConfig.setThemeInitialized(true);
+            }
+
             final ThemeInfo themeDarkBlue = themesDict.get("Dark Blue");
 
             String theme = preferences.getString("theme", null);
@@ -6081,6 +6148,9 @@ public class Theme {
         }
         applyCalculatedTableColors(currentColorsNoAccent, currentColors, currentTheme.isDark());
         applyCalculatedArticleCodeColors(currentColorsNoAccent, currentColors, currentTheme.isDark());
+        if (PatataConfig.getThemeMode() == PatataConfig.THEME_MODE_MATERIAL_YOU && org.telegram.messenger.patatagram.theme.PatataMaterialYouHelper.isSupported()) {
+            org.telegram.messenger.patatagram.theme.PatataMaterialYouHelper.applyThemeColors(currentColors, currentTheme.isDark());
+        }
         if (!messages) {
             boolean async = !(LaunchActivity.getLastFragment() instanceof ChatActivity);
             reloadWallpaper(async);
@@ -6361,7 +6431,7 @@ public class Theme {
         editor.commit();
 
         if (full) {
-            for (int b = 0; b < 5; b++) {
+            for (int b = 0; b < 7; b++) {
                 String key;
                 switch (b) {
                     case 0:
@@ -6377,8 +6447,14 @@ public class Theme {
                         key = "Day";
                         break;
                     case 4:
-                    default:
                         key = "Night";
+                        break;
+                    case 5:
+                        key = PatataConfig.THEME_KEY_COTTON_CANDY;
+                        break;
+                    case 6:
+                    default:
+                        key = PatataConfig.THEME_KEY_TWILIGHT;
                         break;
                 }
                 ThemeInfo info = themesDict.get(key);
@@ -6426,7 +6502,7 @@ public class Theme {
     }
 
     public static boolean isCurrentThemeNight() {
-        return currentTheme == currentNightTheme;
+        return selectedAutoNightType != AUTO_NIGHT_TYPE_NONE && currentTheme == currentNightTheme;
     }
 
     public static boolean isCurrentThemeDark() {
@@ -7588,8 +7664,8 @@ public class Theme {
                             break;
                         } else {
                             if ((idx = line.indexOf('=')) != -1) {
-                                String key = line.substring(0, idx);
-                                String param = line.substring(idx + 1);
+                                String key = line.substring(0, idx).trim();
+                                String param = line.substring(idx + 1).trim();
                                 int value;
                                 if (param.length() > 0 && param.charAt(0) == '#') {
                                     try {
@@ -10009,11 +10085,156 @@ public class Theme {
             if (accent.parentTheme.getKey().equals("Day") && accent.id == 9) {
                 return true;
             }
-            if ((accent.parentTheme.getKey().equals("Night") || accent.parentTheme.getKey().equals("Dark Blue")) && accent.id == 0) {
+            if ((accent.parentTheme.getKey().equals("Night")
+                    || accent.parentTheme.getKey().equals("Dark Blue")
+                    || accent.parentTheme.getKey().equals(PatataConfig.THEME_KEY_TWILIGHT)
+                    || accent.parentTheme.getKey().equals(PatataConfig.THEME_KEY_COTTON_CANDY)) && accent.id == 0) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Applies one of the PatataGram appearance modes (System, Twilight, Cotton Candy),
+     * persists the configuration across restarts, and updates the active theme immediately.
+     */
+    public static void applyPatataThemeMode(int mode) {
+        PatataConfig.setThemeMode(mode);
+        PatataConfig.setThemeInitialized(true);
+
+        ThemeInfo cottonCandy = themesDict.get(PatataConfig.THEME_KEY_COTTON_CANDY);
+        ThemeInfo twilight = themesDict.get(PatataConfig.THEME_KEY_TWILIGHT);
+        if (cottonCandy == null || twilight == null) {
+            return;
+        }
+        cottonCandy.setCurrentAccentId(0);
+        twilight.setCurrentAccentId(0);
+
+        SharedPreferences mainPreferences = MessagesController.getGlobalMainSettings();
+        SharedPreferences themeConfig = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+
+        cancelAutoNightThemeCallbacks();
+        switchNightThemeDelay = 0;
+
+        if (mode == PatataConfig.THEME_MODE_TWILIGHT) {
+            selectedAutoNightType = AUTO_NIGHT_TYPE_NONE;
+            currentDayTheme = twilight;
+            currentNightTheme = twilight;
+            isInNigthMode = false;
+
+            mainPreferences.edit()
+                    .putString("theme", twilight.getKey())
+                    .putString("nighttheme", twilight.getKey())
+                    .putInt("selectedAutoNightType", AUTO_NIGHT_TYPE_NONE)
+                    .commit();
+            themeConfig.edit()
+                    .putString("lastDarkTheme", twilight.getKey())
+                    .commit();
+            saveAutoNightThemeConfig();
+
+            boolean wasSwitching = switchingNightTheme;
+            switchingNightTheme = true;
+            currentTheme = twilight;
+            applyTheme(twilight, false, false, false);
+            switchingNightTheme = wasSwitching;
+        } else if (mode == PatataConfig.THEME_MODE_COTTON_CANDY) {
+            selectedAutoNightType = AUTO_NIGHT_TYPE_NONE;
+            currentDayTheme = cottonCandy;
+            currentNightTheme = twilight;
+            isInNigthMode = false;
+
+            mainPreferences.edit()
+                    .putString("theme", cottonCandy.getKey())
+                    .putString("nighttheme", twilight.getKey())
+                    .putInt("selectedAutoNightType", AUTO_NIGHT_TYPE_NONE)
+                    .commit();
+            themeConfig.edit()
+                    .putString("lastDayTheme", cottonCandy.getKey())
+                    .commit();
+            saveAutoNightThemeConfig();
+
+            boolean wasSwitching = switchingNightTheme;
+            switchingNightTheme = true;
+            currentTheme = cottonCandy;
+            applyTheme(cottonCandy, false, false, false);
+            switchingNightTheme = wasSwitching;
+        } else if (mode == PatataConfig.THEME_MODE_MATERIAL_YOU) {
+            selectedAutoNightType = AUTO_NIGHT_TYPE_SYSTEM;
+            currentDayTheme = cottonCandy;
+            currentNightTheme = twilight;
+
+            mainPreferences.edit()
+                    .putString("theme", cottonCandy.getKey())
+                    .putString("nighttheme", twilight.getKey())
+                    .putInt("selectedAutoNightType", AUTO_NIGHT_TYPE_SYSTEM)
+                    .commit();
+            themeConfig.edit()
+                    .putString("lastDayTheme", cottonCandy.getKey())
+                    .putString("lastDarkTheme", twilight.getKey())
+                    .commit();
+            saveAutoNightThemeConfig();
+
+            int switchToTheme = needSwitchToTheme();
+            boolean night = (switchToTheme == 2);
+            isInNigthMode = night;
+            ThemeInfo target = night ? twilight : cottonCandy;
+
+            boolean wasSwitching = switchingNightTheme;
+            switchingNightTheme = true;
+            currentTheme = target;
+            applyTheme(target, false, false, night);
+            switchingNightTheme = wasSwitching;
+        } else {
+            selectedAutoNightType = AUTO_NIGHT_TYPE_SYSTEM;
+            currentDayTheme = cottonCandy;
+            currentNightTheme = twilight;
+
+            mainPreferences.edit()
+                    .putString("theme", cottonCandy.getKey())
+                    .putString("nighttheme", twilight.getKey())
+                    .putInt("selectedAutoNightType", AUTO_NIGHT_TYPE_SYSTEM)
+                    .commit();
+            themeConfig.edit()
+                    .putString("lastDayTheme", cottonCandy.getKey())
+                    .putString("lastDarkTheme", twilight.getKey())
+                    .commit();
+            saveAutoNightThemeConfig();
+
+            int switchToTheme = needSwitchToTheme();
+            boolean night = (switchToTheme == 2);
+            isInNigthMode = night;
+            ThemeInfo target = night ? twilight : cottonCandy;
+
+            boolean wasSwitching = switchingNightTheme;
+            switchingNightTheme = true;
+            currentTheme = target;
+            applyTheme(target, false, false, night);
+            switchingNightTheme = wasSwitching;
+        }
+    }
+
+    /**
+     * Returns the current PatataGram appearance mode based on PatataConfig and active Theme state.
+     */
+    public static int getPatataEffectiveThemeMode() {
+        if (PatataConfig.getThemeMode() == PatataConfig.THEME_MODE_MATERIAL_YOU) {
+            return PatataConfig.THEME_MODE_MATERIAL_YOU;
+        }
+        if (selectedAutoNightType == AUTO_NIGHT_TYPE_SYSTEM
+                && currentDayTheme != null && PatataConfig.THEME_KEY_COTTON_CANDY.equals(currentDayTheme.getKey())
+                && currentNightTheme != null && PatataConfig.THEME_KEY_TWILIGHT.equals(currentNightTheme.getKey())) {
+            return PatataConfig.THEME_MODE_SYSTEM;
+        }
+        if (selectedAutoNightType == AUTO_NIGHT_TYPE_NONE && currentTheme != null) {
+            if (PatataConfig.THEME_KEY_TWILIGHT.equals(currentTheme.getKey())) {
+                return PatataConfig.THEME_MODE_TWILIGHT;
+            }
+            if (PatataConfig.THEME_KEY_COTTON_CANDY.equals(currentTheme.getKey())) {
+                return PatataConfig.THEME_MODE_COTTON_CANDY;
+            }
+        }
+        return PatataConfig.getThemeMode();
     }
 
     public static void turnOffAutoNight(@NonNull BaseFragment fragment) {

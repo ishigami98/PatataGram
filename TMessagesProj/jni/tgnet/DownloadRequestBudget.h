@@ -8,7 +8,7 @@
 // retries and DC migration cannot leak reservations.
 class DownloadRequestBudget {
 public:
-    explicit DownloadRequestBudget(bool premium) : limit((premium ? 16u : 2u) * 1024 * 1024) {
+    explicit DownloadRequestBudget(bool premium) : limit((premium ? 16u : 8u) * 1024 * 1024) {
     }
 
     void account(uint32_t dc, bool small, uint32_t bytes) {

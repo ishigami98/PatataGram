@@ -5024,7 +5024,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             currentAccount = accountInstance;
             messageObjects = messages;
             onFinishRunnable = onFinish;
-            isMusic = messages.get(0).isMusic();
+            isMusic = messages.get(0).isMusic() || (messages.get(0).isVoice() && org.telegram.messenger.patatagram.PatataConfig.isVoiceToMusicEnabled());
             currentAccount.getNotificationCenter().addObserver(this, NotificationCenter.fileLoaded);
             currentAccount.getNotificationCenter().addObserver(this, NotificationCenter.fileLoadProgressChanged);
             currentAccount.getNotificationCenter().addObserver(this, NotificationCenter.fileLoadFailed);
@@ -5060,6 +5060,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                 path = null;
                             }
                             String name = FileLoader.getDocumentFileName(document);
+                            if (TextUtils.isEmpty(name) && document != null) {
+                                name = FileLoader.getAttachFileName(document);
+                            }
                             if (path != null && path.length() > 0) {
                                 File temp = new File(path);
                                 if (!temp.exists()) {
@@ -5119,6 +5122,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                                 document = message.qualityToSave;
                             }
                             String name = FileLoader.getDocumentFileName(document);
+                            if (TextUtils.isEmpty(name) && document != null) {
+                                name = FileLoader.getAttachFileName(document);
+                            }
                             File destFile = new File(dir, name);
                             if (destFile.exists()) {
                                 int idx = name.lastIndexOf('.');

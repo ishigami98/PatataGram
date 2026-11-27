@@ -6770,6 +6770,12 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public MultiLayoutTypingAnimator botDraftTypingAnimator;
 
     private void setMessageContent(MessageObject messageObject, MessageObject.GroupedMessages groupedMessages, boolean bottomNear, boolean topNear, boolean firstInChat, boolean lastInChatList) {
+        if (messageObject != null && messageObject.syncPatataBlockedUserMaskState()) {
+            currentMessageObject = null;
+        }
+        if (messageObject != null && messageObject.syncPatataContinuousTranslationDisplayMode()) {
+            currentMessageObject = null;
+        }
         if (messageObject.checkLayout() || currentPosition != null && lastHeight != AndroidUtilities.displaySize.y) {
             currentMessageObject = null;
         }
@@ -10386,6 +10392,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     } else if (messageObject.type == MessageObject.TYPE_PHOTO) {
                         if (messageObject.useCustomPhoto) {
                             photoImage.setImageBitmap(getResources().getDrawable(R.drawable.theme_preview_image));
+                        } else if (messageObject.attachPathExists && !TextUtils.isEmpty(messageObject.messageOwner.attachPath)) {
+                            photoImage.setImage(ImageLocation.getForPath(messageObject.messageOwner.attachPath), currentPhotoFilter, ImageLocation.getForObject(currentPhotoObjectThumb, photoParentObject), currentPhotoFilterThumb, currentPhotoObjectThumbStripped, currentPhotoObject != null ? currentPhotoObject.size : 0, null, currentMessageObject, cacheType);
                         } else {
                             if (currentPhotoObject != null) {
                                 boolean photoExist = true;
@@ -10589,11 +10597,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (!messageObject.isRestrictedMessage && captionLayout == null && (messageObject.caption != null || messageObject.isVoiceTranscriptionOpen())) {
                     currentCaption = messageObject.isVoiceTranscriptionOpen() ? messageObject.getVoiceTranscription() : messageObject.caption;
                     if (currentCaption != null && !TextUtils.isEmpty(messageObject.messageOwner.voiceTranscription) && currentMessageObject.isVoiceTranscriptionOpen() && !currentMessageObject.messageOwner.voiceTranscriptionFinal) {
-                        currentCaption += " ";
-                        if (!(currentCaption instanceof Spannable)) {
-                            currentCaption = new SpannableString(currentCaption);
-                        }
-                        ((SpannableString) currentCaption).setSpan(new TranscribeButton.LoadingPointsSpan(), currentCaption.length() - 1, currentCaption.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        SpannableStringBuilder loadingSsb = new SpannableStringBuilder(currentCaption);
+                        loadingSsb.append(" ");
+                        loadingSsb.setSpan(new TranscribeButton.LoadingPointsSpan(), loadingSsb.length() - 1, loadingSsb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                        currentCaption = loadingSsb;
                     }
                     try {
                         captionFullWidth = widthForCaption;
@@ -12664,6 +12671,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             (!currentMessageObject.isOutOwner() || currentMessageObject.isSent()) &&
             (
                 UserConfig.getInstance(currentAccount).isPremium()
+                ||
+                org.telegram.messenger.patatagram.PatataConfig.isVoiceTranscriptionEnabled()
                 ||
                 TranscribeButton.isFreeTranscribeInChat(currentMessageObject)
                 ||
@@ -18440,7 +18449,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             author = MessagesController.getInstance(currentAccount).getUser(fromId);
         }
         boolean hasReplies = messageObject.hasReplies();
-        if (messageObject.scheduled || messageObject.messageOwner.edit_hide) {
+        if (messageObject.scheduled || messageObject.messageOwner.edit_hide || (currentMessageObject != null && currentMessageObject.isPatataDeletedMessage)) {
             edited = false;
         } else if (currentPosition == null || currentMessagesGroup == null || currentMessagesGroup.messages.isEmpty()) {
             edited = (messageObject.messageOwner.flags & TLRPC.MESSAGE_FLAG_EDITED) != 0 || messageObject.isEditing();
@@ -18529,7 +18538,25 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 currentTimeString = TextUtils.concat(formatString(R.string.MessageScheduledRepeatSeconds, period), ", ", currentTimeString);
             }
         }
+        if (currentMessageObject != null && currentMessageObject.isPatataDeletedMessage) {
+            String badgeText = LocaleController.getString(R.string.PatataDeletedBadge);
+            if (TextUtils.isEmpty(badgeText)) {
+                badgeText = "eliminado";
+            }
+            SpannableStringBuilder deletedSsb = new SpannableStringBuilder();
+            deletedSsb.append("🗑️ ").append(badgeText);
+            deletedSsb.setSpan(new android.text.style.ForegroundColorSpan(0xffeb5757), 0, deletedSsb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            CharSequence formattedBadge = Emoji.replaceEmoji(deletedSsb, Theme.chat_timePaint.getFontMetricsInt(), false);
+            currentTimeString = TextUtils.concat(formattedBadge, " ", currentTimeString);
+        }
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
+        if (currentMessageObject != null && currentMessageObject.isPatataDeletedMessage) {
+            StaticLayout testLayout = new StaticLayout(currentTimeString, Theme.chat_timePaint, AndroidUtilities.dp(400), Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, false);
+            if (testLayout.getLineCount() > 0) {
+                timeWidth = Math.max(timeWidth, (int) Math.ceil(testLayout.getLineWidth(0)));
+                timeTextWidth = timeWidth;
+            }
+        }
         if (currentMessageObject.scheduled && currentMessageObject.messageOwner.date == 0x7FFFFFFE || currentMessageObject.notime) {
             timeWidth -= dp(8);
         }
