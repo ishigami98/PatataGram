@@ -103,7 +103,7 @@ android {
             debuggable true
             jniDebuggable true
             signingConfig signingConfigs.debug
-            applicationIdSuffix ".beta"
+            applicationIdSuffix ".debug"
             minifyEnabled false
             shrinkResources false
             multiDexEnabled true
@@ -127,7 +127,6 @@ android {
             debuggable false
             jniDebuggable false
             signingConfig signingConfigs.release
-            applicationIdSuffix ".beta"
             minifyEnabled true
             shrinkResources true
             multiDexEnabled true

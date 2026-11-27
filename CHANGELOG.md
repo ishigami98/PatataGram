@@ -1,36 +1,40 @@
 # Registro de cambios (Changelog)
 
-Todas las modificaciones relevantes de PatataGram se documentan en este archivo.
+## [0.2.1-alpha] — 2026-11-27
 
-## [0.2.1-alpha] — Base Telegram 13.0.2 (2026-11-27)
+- **Versión de PatataGram:** `0.2.1-alpha` (`PATATA_VERSION_CODE = 2`)
+- **Proyecto base:** Telegram para Android `13.0.2` (`APP_VERSION_CODE = 7175`, `versionCode` `afat` = `71759`, commit base `68c6775ac`)
+- **Identificador de paquete Release:** `org.telegram.messenger.patatagram`
 
-Primera publicación pública del código fuente de **PatataGram** en GitHub.
-
-### Añadido
-- **Identidad visual y temas propios:**
-  - Temas integrados **Twilight** (oscuro) y **Cotton Candy** (claro) mediante archivos `.attheme`.
-  - Soporte opcional para **Material You** (colores dinámicos en Android 12+) y **Liquid Glass** (desenfoque acelerado por GPU en Android 12+).
-- **Panel de ajustes de PatataGram (`PatataSettingsActivity`):**
-  - Pantalla principal organizada por tarjetas nativas con subpáginas dedicadas (*Apariencia*, *Traducción*, *Transcripción de voz*, *Privacidad*, *Batería y red*, *Acerca de*).
-- **Historial de mensajes eliminados (`PatataDeletedMessagesManager` / `PatataDeletedMessagesDatabase`):**
-  - Base de datos SQLite local para registrar mensajes eliminados y conservar archivos multimedia compatibles antes de su borrado físico.
-  - Visor dedicado (`PatataDeletedMessagesActivity`).
-  - Opciones independientes para mostrar mensajes eliminados en el chat y controlar si se conservan en el chat los mensajes eliminados por el propio usuario.
-- **Traducción integrada:**
-  - Traducción manual mediante diálogo (`PatataTranslateAlert`) y barra de traducción continua (`PatataContinuousTranslateController`).
-  - Soporte de proveedores configurable (`google_web` y `telegram_native`).
-  - Modos de visualización (solo traducción o traducción + original) e indicador con bandera del idioma original detectado.
-- **Transcripción de voz (`PatataVoiceTranscriptionController`):**
-  - Integración con transcripción nativa de Telegram y decodificación local PCM 16k en `audio.c` (experimental).
-- **Control de batería y red:**
-  - Modo opcional **Suspensión profunda** (`PatataBackgroundManager`) para pausar conexiones en segundo plano.
-  - Optimizador de transferencias (`PatataTransferOptimizer` y ajuste de presupuesto en `DownloadRequestBudget.h`).
+### Cambios propios de PatataGram
+- **Identidad y configuración:**
+  - Paquete oficial `org.telegram.messenger.patatagram` en Release (`org.telegram.messenger.patatagram.debug` en Debug y `org.telegram.messenger.patatagram.web` en Standalone).
+  - Temas integrados **Twilight** y **Cotton Candy** (`.attheme`) e iconografía adaptativa propia.
+  - Panel de ajustes propio (`PatataSettingsActivity`) organizado por tarjetas y subpantallas.
+- **Traducción:**
+  - Diálogo manual (`PatataTranslateAlert`) y barra continua (`PatataContinuousTranslateController`).
+  - Proveedores configurables (`google_web` y `telegram_native`), modos de visualización (*solo traducción* o *traducción + original*) y bandera del idioma original detectado.
+- **Historial de mensajes eliminados:**
+  - Base de datos SQLite local (`PatataDeletedMessagesDatabase`), bóveda multimedia (`PatataDeletedMessagesManager`) y visor dedicado (`PatataDeletedMessagesActivity`).
+  - Opción independiente *«Conservar en el chat si los elimino yo»*.
 - **Privacidad y utilidades:**
-  - Controlador para ocultar mensajes de usuarios bloqueados en grupos (`PatataBlockedUsersController`).
-  - Opciones configurables en ajustes de PatataGram (nota de voz a música, permitir copia/reenvío, permitir capturas de pantalla y opciones de modo fantasma).
-- **Seguridad de credenciales y compilación:**
-  - Lectura de `PATATAGRAM_API_ID` y `PATATAGRAM_API_HASH` desde `local.properties` o variables de entorno, inyectados en `BuildConfig` con validación en `preBuild`.
-  - Verificación obligatoria de keystore privado para tareas `release` / `standalone`.
+  - Ocultar mensajes de usuarios bloqueados en grupos (`PatataBlockedUsersController`).
+  - Opciones para nota de voz a música, copia/reenvío, capturas de pantalla y modo fantasma.
+- **Credenciales y firma:**
+  - Inyección de `PATATAGRAM_API_ID` y `PATATAGRAM_API_HASH` desde `local.properties` / variables de entorno hacia `BuildConfig` con validación en `preBuild`.
+  - Exigencia de keystore privado en compilaciones `release` y `standalone`.
 
-### Corregido
-- Manejo explícito de errores de `TLRPC.TL_auth_sendCode` en `AlertsCreator.processError` y `LoginActivity`, evitando silencios ante errores del servidor o cancelaciones de permisos en Android 16.
+### Correcciones incluidas (pendientes de validación final en dispositivo)
+- Manejo explícito de errores de `TLRPC.TL_auth_sendCode` en `AlertsCreator.processError` y `LoginActivity`, más fallbacks en el flujo de permisos previos al SMS (`requestCode == 6`).
+
+### Características experimentales
+- Personalización **Material You** (`PatataMaterialYouHelper`).
+- **Liquid Glass** (desenfoque acelerado por GPU en Android 12+).
+- **Transcripción de voz** (`PatataVoiceTranscriptionController` + `audio.c`).
+- **Suspensión profunda (Deep Sleep)** (`PatataBackgroundManager`).
+- **Optimizador de transferencias** (`PatataTransferOptimizer`, `DownloadRequestBudget.h`).
+
+### Problemas conocidos y notas de migración
+- **Cambio de `applicationId`:** Al pasar de `.beta` (`org.telegram.messenger.beta`) a `org.telegram.messenger.patatagram`, Android tratará esta compilación como una aplicación nueva; requiere instalación limpia y no conservará datos de instalaciones anteriores con otro paquete.
+- **Notificaciones Push (FCM) y Play Integrity:** Con el `google-services.json` de ejemplo heredado y firma fuera de Google Play, las notificaciones push FCM y la atestación Play Integrity requieren configuración de Firebase propia / validación en dispositivo.
+- **Historial de eliminados:** La independencia total entre las opciones de mostrar eliminados de terceros vs. propios y el respaldo en SQLite ante cierre abrupto siguen pendientes de ajuste/prueba en dispositivo tras la auditoría técnica.

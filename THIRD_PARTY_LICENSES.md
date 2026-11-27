@@ -1,53 +1,42 @@
 # Licencias de terceros (Third-Party Licenses)
 
-PatataGram hereda las dependencias de Telegram para Android `13.0.2` sin añadir bibliotecas propietarias ocultas. A continuación se resumen las dependencias declaradas en el proyecto (`build.gradle`, `TMessagesProj/build.gradle`, `TMessagesProj_App/build.gradle` y submódulos en `TMessagesProj/jni/`).
+PatataGram hereda las dependencias de Telegram para Android `13.0.2`. A continuación se resumen las dependencias declaradas en [build.gradle](build.gradle), [TMessagesProj/build.gradle](TMessagesProj/build.gradle), [TMessagesProj_App/build.gradle](TMessagesProj_App/build.gradle) y los submódulos en `TMessagesProj/jni/` y `TMessagesProj_Modules/`.
 
 > [!NOTE]
-> Algunas dependencias de plataforma (Google Play Services, Firebase, Play Integrity, ML Kit, reCAPTCHA, AndroidX Credentials Play Services y Huawei HMS) se rigen por los términos de licencia de sus respectivos SDKs y no por licencias OSI estándar. Su verificación completa depende del modo de distribución elegido.
+> Algunas dependencias de plataforma (Google Play Services, Firebase, Play Integrity, ML Kit, reCAPTCHA, Play Billing) se rigen por los términos de servicio de sus respectivos SDKs y no por licencias OSI estándar. Las dependencias Maven cuyo POM no se ha inspeccionado localmente figuran marcadas como *pendiente de verificación*.
 
-## 1. Bibliotecas AndroidX y Kotlin
+## 1. Submódulos nativos y librerías verificadas localmente en el repositorio
 
-| Componente | Licencia |
-| :--- | :--- |
-| AndroidX (`core`, `palette`, `exifinterface`, `dynamicanimation`, `sharetarget`, `interpolator`, `biometric`, `webkit`, `car.app`, `mediarouter`, `credentials`) | Apache License 2.0 |
-| `coreLibraryDesugaring` (`com.android.tools:desugar_jdk_libs`) | GNU GPL v2 with Classpath Exception |
-| `org.jetbrains.kotlin:kotlin-gradle-plugin` | Apache License 2.0 |
-
-## 2. Bibliotecas Java / Android de terceros
-
-| Dependencia | Uso principal | Licencia |
+| Componente | Archivo de licencia verificado | Licencia |
 | :--- | :--- | :--- |
-| `io.noties.markwon` (`core`, `ext-strikethrough`, `ext-tables`, `html`, `inline-parser`, `ext-latex`) | Renderizado Markdown y LaTeX | Apache License 2.0 |
-| `ru.noties:jlatexmath-android` / `jlatexmath` | Fórmulas matemáticas | GNU GPL v2 with Classpath Exception |
-| `com.google.code.gson:gson` | Serialización JSON | Apache License 2.0 |
-| `com.google.guava:guava` | Utilidades Java | Apache License 2.0 |
-| `com.google.zxing:core` | Lectura y generación de códigos QR | Apache License 2.0 |
-| `com.neovisionaries:nv-websocket-client` | Cliente WebSocket | Apache License 2.0 |
-| `org.nanohttpd:nanohttpd` | Servidor HTTP local embebido | BSD-3-Clause |
-| `com.googlecode.mp4parser:isoparser` | Procesamiento de contenedores MP4 | Apache License 2.0 |
-| `com.stripe:stripe-android` | Integración de pagos heredada | MIT License |
-| `TMessagesProj_Modules:media3` | Reproducción multimedia (ExoPlayer / Media3) | Apache License 2.0 |
+| `tdlib/td` | `TMessagesProj/jni/td/LICENSE_1_0.txt` | Boost Software License 1.0 (BSL-1.0) |
+| `ffmpeg` | `TMessagesProj/jni/third_party/ffmpeg/COPYING.LGPLv2.1` | GNU LGPL v2.1 |
+| `boringssl` | `TMessagesProj/jni/third_party/boringssl/LICENSE` | Apache License 2.0 |
+| `wasm-micro-runtime (wamr)` | `TMessagesProj/jni/third_party/wamr/LICENSE` | Apache License 2.0 |
+| `TMessagesProj_Modules/media` | `TMessagesProj_Modules/media/LICENSE` | Apache License 2.0 |
+| `libvpx` | `TMessagesProj/jni/third_party/libvpx/LICENSE` | BSD (The WebM Project) |
+| `openh264` | `TMessagesProj/jni/third_party/openh264/LICENSE` | BSD-2-Clause |
+| `dav1d` | `TMessagesProj/jni/third_party/dav1d/COPYING` | BSD-2-Clause |
+| `opus` | `TMessagesProj/jni/third_party/xiph/opus/COPYING` | BSD-3-Clause |
+| `libsrtp`, `pffft`, `jni_zero`, `libevent`, `ooura`, `spl_sqrt_floor`, `fft`, `g711`, `g722`, `portaudio`, `base64`, `sigslot` | Archivos `LICENSE` presentes en `TMessagesProj/jni/` | Licencias permisivas propias en cada subcarpeta |
+
+## 2. Dependencias Gradle / Maven (metadatos pendientes de verificación offline)
+
+| Componente | Estado de verificación |
+| :--- | :--- |
+| AndroidX (`core`, `palette`, `exifinterface`, `dynamicanimation`, `sharetarget`, `interpolator`, `biometric`, `webkit`, `car.app`, `mediarouter`, `credentials`) | Licencia estándar AOSP (Apache-2.0) — *POM no inspeccionado localmente* |
+| `com.android.tools:desugar_jdk_libs` | *Pendiente de verificación de POM local* |
+| `io.noties.markwon:*` y `jlatexmath` | *Pendiente de verificación de POM local* (ver aviso sobre `jlatexmath` en [build.gradle](build.gradle)) |
+| `gson`, `guava`, `zxing`, `nv-websocket-client`, `nanohttpd`, `isoparser`, `stripe-android` | *Pendiente de verificación de POM local* |
+| `abseil-cpp`, `boost-regex`, `libyuv`, `ogg`, `opusfile`, `rnnoise`, `tgcalls`, `tlottie`, `wallet-engine`, `libprisma` | *Archivo de licencia raíz no verificado individualmente en esta auditoría* |
 
 ## 3. SDKs de Google y plataformas móviles
 
-| Dependencia | Licencia / Términos |
+| Dependencia | Términos aplicables |
 | :--- | :--- |
 | Google Play Services (`maps`, `auth`, `vision`, `wearable`, `location`, `wallet`, `cast-framework`, `safetynet`) | Google APIs Terms of Service / Android SDK License |
-| Firebase (`firebase-messaging`, `firebase-datatransport`, `firebase-appindexing`) | Apache-2.0 / Google APIs Terms of Service |
-| Google Play Integrity (`com.google.android.play:integrity`) | Play Core Software Development Kit Terms of Service |
+| Firebase (`firebase-messaging`, `firebase-datatransport`, `firebase-appindexing`) | Google APIs Terms of Service |
+| Google Play Integrity (`com.google.android.play:integrity`) | Play Core SDK Terms of Service |
 | Google reCAPTCHA (`com.google.android.recaptcha:recaptcha`) | Google APIs Terms of Service |
 | Google ML Kit (`language-id`, `play-services-mlkit-*`) | Google APIs Terms of Service |
 | Google Play Billing (`com.android.billingclient:billing`) | Google Play Billing Library Terms |
-
-## 4. Componentes nativos C/C++ (`TMessagesProj/jni/`)
-
-| Componente | Licencia |
-| :--- | :--- |
-| `tdlib/td` | Boost Software License 1.0 (BSL-1.0) |
-| `ffmpeg` | GNU LGPL v2.1+ / GPL |
-| `boringssl` | OpenSSL / ISC / BSD-style |
-| `dav1d`, `libvpx`, `libyuv`, `ogg`, `opus`, `opusfile`, `libsrtp`, `pffft`, `rnnoise`, `libevent`, `webrtc` | BSD / ISC / MIT (según archivos `LICENSE` y `README.chromium` internos) |
-| `openh264` | BSD-2-Clause |
-| `abseil-cpp`, `wasm-micro-runtime (wamr)` | Apache License 2.0 |
-| `boost-regex` | Boost Software License 1.0 |
-| `tgcalls`, `tlottie`, `wallet-engine`, `libprisma` | Licencias heredadas del código oficial de Telegram |
