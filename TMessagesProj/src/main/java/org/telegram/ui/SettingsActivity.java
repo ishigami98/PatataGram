@@ -956,7 +956,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     }
                     break;
             }
-            return String.format(Locale.US, "%s v%s • Telegram v%s (%d)\n%s", PatataConfig.PROJECT_NAME, PatataConfig.PATATA_VERSION_NAME, pInfo.versionName, code, abi);
+            return String.format(Locale.US, "%s v%s • Telegram v%s (%d)\n%s", PatataConfig.PROJECT_NAME, PatataConfig.PATATA_VERSION_NAME, PatataConfig.BASE_TELEGRAM_VERSION, code, abi);
         } catch (Exception e) {
             FileLog.e(e);
         }

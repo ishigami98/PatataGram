@@ -11709,11 +11709,13 @@
     <string name="PatataTranslateManageSection">Administración y caché</string>
     <string name="PatataVoiceSavedSection">Transcripciones guardadas</string>
     <string name="PatataAboutDeviceTitle">Dispositivo y sistema</string>
-    <string name="PatataAboutCreditsSection">Créditos y almacenamiento</string>
-    <string name="PatataAboutCreditsTitle">Créditos y desarrolladores</string>
-    <string name="PatataAboutCreditsValue">PatataGram Team • Basado en Telegram Android</string>
+    <string name="PatataAboutCreditsSection">Credits and Storage</string>
+    <string name="PatataAboutCreatorTitle">Developed by</string>
+    <string name="PatataAboutCreatorUsernameTitle">Username</string>
+    <string name="PatataAboutCreditsTitle">Credits and Attribution</string>
+    <string name="PatataAboutCreditsValue">Created by Ishigami (@ishigami98) • Based on Telegram Android</string>
     <string name="PatataDeletedMessageInChatNotice">This message has been deleted.</string>
-    <string name="PatataDeletedBadge">deleted</string>
+    <string name="PatataDeletedBadge">🗑️ Deleted</string>
     <string name="PatataShowDeletedInChatTitle">Show deleted messages in chat</string>
     <string name="PatataShowDeletedInChatDesc">Displays the captured original content of deleted messages directly in their chronological position with a discrete notice.</string>
     <string name="PatataKeepSelfDeletedInChatTitle">Keep messages deleted by me in chat</string>
@@ -11738,6 +11740,15 @@
     <string name="PatataLiquidGlassWarningTitle">Performance Warning</string>
     <string name="PatataLiquidGlassWarningDesc">Liquid Glass uses real-time GPU blur and refraction shaders (Android 12+). On mid-range or lower-end devices, it may increase GPU usage and battery drain.\n\nDo you want to enable it?</string>
     <string name="PatataLiquidGlassNotSupported">Liquid Glass requires Android 12 (API 31) or higher.</string>
+    <string name="PatataSnowTitle">Christmas snow</string>
+    <string name="PatataSnowDesc">Seasonal snowfall overlay across the entire app. Automatic mode is active from December 8, 2026 to January 2, 2027.</string>
+    <string name="PatataSnowModeAuto">Automatic (Dec 8 – Jan 2)</string>
+    <string name="PatataSnowModeAlwaysOn">Always on</string>
+    <string name="PatataSnowModeOff">Off</string>
+    <string name="PatataPermanentDeleteTitle">Permanently delete?</string>
+    <string name="PatataPermanentDeleteMessage">This message will be permanently deleted from PatataGram. Any cached data and media files will also be removed. This action cannot be undone.</string>
+    <string name="PatataPermanentDeleteConfirm">Delete permanently</string>
+    <string name="PatataPermanentDeleteError">Could not permanently delete the message.</string>
     <string name="PatataLiquidGlassRestartNotice">Liquid Glass updated. Reopen chats or restart PatataGram if some surfaces do not refresh immediately.</string>
 
     <!-- Patata Material You -->

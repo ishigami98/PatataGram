@@ -4,6 +4,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.os.Build;
@@ -18,7 +19,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.patatagram.PatataBackgroundManager;
@@ -83,6 +86,8 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
     private static final int ITEM_ABOUT_ARCH = 8;
     private static final int ITEM_ABOUT_DEVICE = 9;
     private static final int ITEM_ABOUT_CREDITS = 13;
+    private static final int ITEM_ABOUT_CREATOR = 15;
+    private static final int ITEM_ABOUT_CREATOR_USERNAME = 16;
 
     private static final int ITEM_MODE_SYSTEM = 10;
     private static final int ITEM_MODE_TWILIGHT = 11;
@@ -123,6 +128,7 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
     private static final int ITEM_GHOST_HIDE_ONLINE = 65;
 
     private static final int ITEM_LIQUID_GLASS = 70;
+    private static final int ITEM_SNOW_MODE = 71;
 
     private final int screenType;
     private boolean isApplyingThemeManually;
@@ -393,6 +399,17 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
             items.add(UItem.asShadow(getString(R.string.PatataLiquidGlassDesc)));
         }
 
+        items.add(UItem.asHeader(getString(R.string.PatataSnowTitle)));
+        items.add(SettingsActivity.SettingCell.Factory.of(
+                ITEM_SNOW_MODE,
+                IconBackgroundColors.BLUE_LIGHT.top,
+                IconBackgroundColors.BLUE_LIGHT.bottom,
+                R.drawable.settings_chat,
+                getString(R.string.PatataSnowTitle),
+                getSnowModeLabel(PatataConfig.getSnowEffectMode())
+        ));
+        items.add(UItem.asShadow(getString(R.string.PatataSnowDesc)));
+
         items.add(UItem.asHeader(getString(R.string.PatataSectionInterface)));
         items.add(SettingsActivity.SettingCell.Factory.of(
                 ITEM_APPEARANCE_THEMES,
@@ -633,6 +650,16 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
 
         items.add(UItem.asHeader(getString(R.string.PatataAboutCreditsSection)));
         items.add(UItem.asButton(
+                ITEM_ABOUT_CREATOR,
+                getString(R.string.PatataAboutCreatorTitle),
+                PatataConfig.CREATOR_NAME
+        ));
+        items.add(UItem.asButton(
+                ITEM_ABOUT_CREATOR_USERNAME,
+                getString(R.string.PatataAboutCreatorUsernameTitle),
+                "@" + PatataConfig.CREATOR_USERNAME
+        ));
+        items.add(UItem.asButton(
                 ITEM_ABOUT_CREDITS,
                 getString(R.string.PatataAboutCreditsTitle),
                 getString(R.string.PatataAboutCreditsValue)
@@ -691,6 +718,9 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                             getString(R.string.PatataThemeMaterialYouNotSupported)
                     ).show();
                 }
+                break;
+            case ITEM_SNOW_MODE:
+                showSnowModeDialog();
                 break;
             case ITEM_LIQUID_GLASS:
                 if (!PatataConfig.isLiquidGlassSupported()) {
@@ -929,8 +959,12 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
             case ITEM_ABOUT_BASE:
             case ITEM_ABOUT_ARCH:
             case ITEM_ABOUT_DEVICE:
+            case ITEM_ABOUT_CREATOR:
             case ITEM_ABOUT_CREDITS:
                 copyTechnicalSummaryToClipboard();
+                break;
+            case ITEM_ABOUT_CREATOR_USERNAME:
+                MessagesController.getInstance(currentAccount).openByUserName(PatataConfig.CREATOR_USERNAME, this, 0);
                 break;
             default:
                 break;
@@ -1181,6 +1215,39 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
             }
         });
         builder.setNegativeButton(getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    private String getSnowModeLabel(int mode) {
+        if (mode == PatataConfig.SNOW_MODE_ALWAYS_ON) {
+            return getString(R.string.PatataSnowModeAlwaysOn);
+        }
+        if (mode == PatataConfig.SNOW_MODE_OFF) {
+            return getString(R.string.PatataSnowModeOff);
+        }
+        return getString(R.string.PatataSnowModeAuto);
+    }
+
+    private void showSnowModeDialog() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        final CharSequence[] options = new CharSequence[]{
+                getString(R.string.PatataSnowModeAuto),
+                getString(R.string.PatataSnowModeAlwaysOn),
+                getString(R.string.PatataSnowModeOff)
+        };
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+        builder.setTitle(getString(R.string.PatataSnowTitle));
+        builder.setItems(options, (dialog, which) -> {
+            PatataConfig.setSnowEffectMode(which);
+            if (listView != null && listView.adapter != null) {
+                listView.adapter.update(true);
+            }
+            if (getParentActivity() instanceof LaunchActivity) {
+                ((LaunchActivity) getParentActivity()).refreshPatataSnowOverlay();
+            }
+        });
         showDialog(builder.create());
     }
 

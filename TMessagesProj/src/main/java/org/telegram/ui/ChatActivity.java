@@ -19235,7 +19235,7 @@ public class ChatActivity extends BaseFragment implements
                     if (messageObject.canEditMessage(currentChat)) {
                         canEditMessagesCount--;
                     }
-                    if (!messageObject.canDeleteMessage(chatMode == MODE_SCHEDULED, currentChat)) {
+                    if (!messageObject.isPatataDeletedMessage && !messageObject.canDeleteMessage(chatMode == MODE_SCHEDULED, currentChat)) {
                         cantDeleteMessagesCount--;
                     }
                     boolean noforwards = isPeerNoForwards();
@@ -19272,7 +19272,7 @@ public class ChatActivity extends BaseFragment implements
                     if (messageObject.canEditMessage(currentChat)) {
                         canEditMessagesCount++;
                     }
-                    if (!messageObject.canDeleteMessage(chatMode == MODE_SCHEDULED, currentChat)) {
+                    if (!messageObject.isPatataDeletedMessage && !messageObject.canDeleteMessage(chatMode == MODE_SCHEDULED, currentChat)) {
                         cantDeleteMessagesCount++;
                     }
                     boolean noforwards = isPeerNoForwards();
@@ -31146,10 +31146,193 @@ public class ChatActivity extends BaseFragment implements
         if (finalSelectedObject == null && (selectedMessagesIds[0].size() + selectedMessagesIds[1].size()) == 0) {
             return;
         }
+        ArrayList<MessageObject> patataDeletedTargets = new ArrayList<>();
+        int normalMessagesCount = 0;
+        if (finalSelectedObject != null) {
+            if (isPatataPreservedDeletedMarker(finalSelectedObject)) {
+                patataDeletedTargets.add(finalSelectedObject);
+            } else {
+                normalMessagesCount++;
+            }
+        } else if (finalSelectedGroup != null && finalSelectedGroup.messages != null && !finalSelectedGroup.messages.isEmpty()) {
+            for (int i = 0; i < finalSelectedGroup.messages.size(); i++) {
+                MessageObject gm = finalSelectedGroup.messages.get(i);
+                if (isPatataPreservedDeletedMarker(gm)) {
+                    patataDeletedTargets.add(gm);
+                } else if (gm != null) {
+                    normalMessagesCount++;
+                }
+            }
+        } else {
+            for (int i = 0; i < selectedMessagesIds[0].size(); i++) {
+                MessageObject sm = selectedMessagesIds[0].valueAt(i);
+                if (isPatataPreservedDeletedMarker(sm)) {
+                    patataDeletedTargets.add(sm);
+                } else if (sm != null) {
+                    normalMessagesCount++;
+                }
+            }
+            normalMessagesCount += selectedMessagesIds[1].size();
+        }
+        if (!patataDeletedTargets.isEmpty() && normalMessagesCount == 0) {
+            showPatataPermanentDeleteDialog(patataDeletedTargets, hideDimAfter);
+            return;
+        }
         AlertsCreator.createDeleteMessagesAlert(this, currentUser, currentChat, currentEncryptedChat, chatInfo, mergeDialogId, finalSelectedObject, selectedMessagesIds, finalSelectedGroup, (int) getTopicId(), chatMode, null, () -> {
             hideActionMode();
             updatePinnedMessageView(true);
         }, hideDimAfter ? () -> dimBehindView(false) : null, themeDelegate);
+    }
+
+    private boolean isPatataPreservedDeletedMarker(MessageObject msg) {
+        if (msg == null || !msg.isPatataDeletedMessage || msg.getId() <= 0) {
+            return false;
+        }
+        return org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager
+                .getInstance()
+                .hasPreservedEntry(currentAccount, dialog_id, msg.getId());
+    }
+
+    private void showPatataPermanentDeleteDialog(ArrayList<MessageObject> targets, boolean hideDimAfter) {
+        if (getParentActivity() == null || targets == null || targets.isEmpty()) {
+            if (hideDimAfter) {
+                dimBehindView(false);
+            }
+            return;
+        }
+        final boolean[] confirmed = new boolean[]{false};
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
+        builder.setTitle(LocaleController.getString(R.string.PatataPermanentDeleteTitle));
+        builder.setMessage(LocaleController.getString(R.string.PatataPermanentDeleteMessage));
+        builder.setPositiveButton(LocaleController.getString(R.string.PatataPermanentDeleteConfirm), (dialog, which) -> {
+            confirmed[0] = true;
+            performPatataPermanentDelete(targets, hideDimAfter);
+        });
+        builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+        AlertDialog dialog = builder.create();
+        dialog.setOnDismissListener(d -> {
+            if (!confirmed[0] && hideDimAfter) {
+                dimBehindView(false);
+            }
+        });
+        showDialog(dialog);
+        TextView deleteButton = (TextView) dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        if (deleteButton != null) {
+            deleteButton.setTextColor(getThemedColor(Theme.key_text_RedBold));
+        }
+    }
+
+    private void performPatataPermanentDelete(ArrayList<MessageObject> targets, boolean hideDimAfter) {
+        ArrayList<Integer> targetIds = new ArrayList<>(targets.size());
+        for (int i = 0; i < targets.size(); i++) {
+            MessageObject mo = targets.get(i);
+            if (mo != null && mo.getId() > 0) {
+                targetIds.add(mo.getId());
+            }
+        }
+        if (targetIds.isEmpty()) {
+            if (hideDimAfter) {
+                dimBehindView(false);
+            }
+            return;
+        }
+        org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager.getInstance()
+                .permanentlyDeleteMessages(currentAccount, dialog_id, targetIds, success -> {
+                    if (!success) {
+                        BulletinFactory.of(ChatActivity.this).createErrorBulletin(
+                                LocaleController.getString(R.string.PatataPermanentDeleteError)
+                        ).show();
+                        if (hideDimAfter) {
+                            dimBehindView(false);
+                        }
+                        return;
+                    }
+                    boolean changed = false;
+                    for (int i = 0; i < targetIds.size(); i++) {
+                        int mid = targetIds.get(i);
+                        MessageObject existing = messagesDict[0].get(mid);
+                        if (existing != null) {
+                            existing.deleted = true;
+                            messagesDict[0].remove(mid);
+                            if (selectedMessagesIds[0].indexOfKey(mid) >= 0) {
+                                addToSelectedMessages(existing, false, i == targetIds.size() - 1);
+                            }
+                            int index = messages.indexOf(existing);
+                            if (index >= 0) {
+                                messages.remove(index);
+                            }
+                            if (chatAdapter != null && chatAdapter.isFiltered && filteredMessagesDict != null) {
+                                MessageObject filteredObj = filteredMessagesDict.get(mid);
+                                if (filteredObj != null) {
+                                    chatAdapter.filteredMessages.remove(filteredObj);
+                                    filteredMessagesDict.remove(mid);
+                                }
+                            }
+                            if (existing.getGroupId() != 0) {
+                                MessageObject.GroupedMessages group = groupedMessagesMap.get(existing.getGroupId());
+                                if (group != null) {
+                                    group.messages.remove(existing);
+                                    if (group.messages.isEmpty()) {
+                                        groupedMessagesMap.remove(existing.getGroupId());
+                                    }
+                                }
+                            }
+                            long dateStableId = getStableIdForDateObject(existing.dateKeyInt);
+                            ArrayList<MessageObject> dayArr = messagesByDays.get(existing.dateKey);
+                            if (dayArr != null && chatMode != MODE_WELCOME_MESSAGES) {
+                                dayArr.remove(existing);
+                                if (dayArr.isEmpty()) {
+                                    messagesByDays.remove(existing.dateKey);
+                                    messagesByDaysSorted.remove(existing.dateKeyInt);
+                                    if (index >= 0 && index < messages.size()) {
+                                        MessageObject candidate = messages.get(index);
+                                        if (candidate != null && candidate.isDateObject && candidate.stableId == dateStableId) {
+                                            messages.remove(index);
+                                            dateStableId = -1L;
+                                        }
+                                    }
+                                    if (dateStableId != -1L) {
+                                        for (int m = 0; m < messages.size(); m++) {
+                                            MessageObject candidate = messages.get(m);
+                                            if (candidate != null && candidate.isDateObject && candidate.stableId == dateStableId) {
+                                                messages.remove(m);
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if (filteredMessagesByDays != null) {
+                                ArrayList<MessageObject> filteredDayArr = filteredMessagesByDays.get(existing.dateKeyInt);
+                                if (filteredDayArr != null) {
+                                    filteredDayArr.remove(existing);
+                                    if (filteredDayArr.isEmpty()) {
+                                        filteredMessagesByDays.remove(existing.dateKeyInt);
+                                        if (chatAdapter != null && chatAdapter.filteredMessages != null) {
+                                            long filteredDateStableId = getStableIdForDateObject(existing.dateKeyInt);
+                                            for (int m = 0; m < chatAdapter.filteredMessages.size(); m++) {
+                                                MessageObject candidate = chatAdapter.filteredMessages.get(m);
+                                                if (candidate != null && candidate.isDateObject && candidate.stableId == filteredDateStableId) {
+                                                    chatAdapter.filteredMessages.remove(m);
+                                                    break;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            changed = true;
+                        }
+                    }
+                    if (changed && chatAdapter != null) {
+                        chatAdapter.notifyDataSetChanged(true);
+                    }
+                    hideActionMode();
+                    updatePinnedMessageView(true);
+                    if (hideDimAfter) {
+                        dimBehindView(false);
+                    }
+                });
     }
 
     private void hideActionMode() {
@@ -46574,7 +46757,7 @@ public class ChatActivity extends BaseFragment implements
                     icons.add(R.drawable.menu_gift);
                 }
             }
-            if (message.canDeleteMessage(chatMode == MODE_SCHEDULED, currentChat) && (threadMessageObjects == null || !threadMessageObjects.contains(message)) && !(message != null && message.messageOwner != null && message.messageOwner.action instanceof TLRPC.TL_messageActionTopicCreate)) {
+            if ((message.isPatataDeletedMessage || message.canDeleteMessage(chatMode == MODE_SCHEDULED, currentChat)) && (threadMessageObjects == null || !threadMessageObjects.contains(message)) && !(message != null && message.messageOwner != null && message.messageOwner.action instanceof TLRPC.TL_messageActionTopicCreate)) {
                 items.add(LocaleController.getString(chatMode == MODE_SAVED && threadMessageId != getUserConfig().getClientUserId() ? R.string.Remove : R.string.Delete));
                 options.add(OPTION_DELETE);
                 icons.add(deleteIconRes);
@@ -46914,7 +47097,7 @@ public class ChatActivity extends BaseFragment implements
                         icons.add(R.drawable.msg_report);
                     }
                 }
-                if (message.canDeleteMessage(chatMode == MODE_SCHEDULED, currentChat) && (threadMessageObjects == null || !threadMessageObjects.contains(message))) {
+                if ((message.isPatataDeletedMessage || message.canDeleteMessage(chatMode == MODE_SCHEDULED, currentChat)) && (threadMessageObjects == null || !threadMessageObjects.contains(message))) {
                     items.add(LocaleController.getString(chatMode == MODE_SAVED && threadMessageId != getUserConfig().getClientUserId() ? R.string.Remove : R.string.Delete));
                     options.add(OPTION_DELETE);
                     icons.add(deleteIconRes);

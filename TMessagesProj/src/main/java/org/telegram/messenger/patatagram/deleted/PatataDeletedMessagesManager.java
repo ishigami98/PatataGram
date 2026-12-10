@@ -1568,6 +1568,55 @@ public final class PatataDeletedMessagesManager implements NotificationCenter.No
         revealedMessageKeys.clear();
     }
 
+    public interface PermanentDeleteCallback {
+        void onComplete(boolean success);
+    }
+
+    public boolean hasPreservedEntry(int accountSlot, long dialogId, int messageId) {
+        if (dialogId == 0 || messageId == 0) {
+            return false;
+        }
+        String key = buildKey(accountSlot, dialogId, messageId);
+        if (cachedDeletedEntries.containsKey(key)) {
+            return true;
+        }
+        PatataDeletedMessagesDatabase db = getDb();
+        return db != null && db.queryEntry(accountSlot, dialogId, messageId) != null;
+    }
+
+    public void permanentlyDeleteMessages(
+            int accountSlot,
+            long dialogId,
+            List<Integer> messageIds,
+            PermanentDeleteCallback callback
+    ) {
+        if (dialogId == 0 || messageIds == null || messageIds.isEmpty()) {
+            if (callback != null) {
+                AndroidUtilities.runOnUIThread(() -> callback.onComplete(false));
+            }
+            return;
+        }
+        final List<Integer> idsCopy = new ArrayList<>(messageIds);
+        dbExecutor.execute(() -> {
+            PatataDeletedMessagesDatabase db = getDb();
+            boolean ok = db != null && db.deleteEntriesByMessageIds(accountSlot, dialogId, idsCopy);
+            if (ok) {
+                for (int i = 0; i < idsCopy.size(); i++) {
+                    Integer mid = idsCopy.get(i);
+                    if (mid != null && mid != 0) {
+                        String key = buildKey(accountSlot, dialogId, mid);
+                        cachedDeletedEntries.remove(key);
+                        selfDeletedMessageKeys.remove(key);
+                        revealedMessageKeys.remove(key);
+                    }
+                }
+            }
+            if (callback != null) {
+                AndroidUtilities.runOnUIThread(() -> callback.onComplete(ok));
+            }
+        });
+    }
+
     public CharSequence buildDeletedMessageCharSequence(MessageObject messageObject) {
         String origText = messageObject != null && messageObject.patataOriginalDeletedText != null
                 ? messageObject.patataOriginalDeletedText.trim()

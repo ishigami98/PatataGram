@@ -5,9 +5,10 @@
 
 **PatataGram** es un cliente Android independiente y de código abierto basado en **Telegram para Android (`13.0.2`)**, enfocado en la personalización visual, traducción integrada, historial local de mensajes eliminados, herramientas de privacidad y control de energía.
 
-- **Versión actual de PatataGram:** `0.2.1-alpha`
-- **Estado del proyecto:** **Alpha** (en desarrollo; compilación `Release` generada y probada por el desarrollador en dispositivo físico, con binario aún pendiente de publicación en GitHub Releases)
-- **Proyecto base:** Telegram para Android `13.0.2` (`versionCode` base `7175`, `afat` `71759`)
+- **Versión actual de PatataGram:** `1.2.2`
+- **Creador:** `Ishigami` (`@ishigami98`)
+- **Estado del proyecto:** En desarrollo activo (versión `1.2.2` preparada en código fuente, pendiente de compilación `Release` y publicación manual en GitHub Releases)
+- **Proyecto base:** Telegram para Android `13.0.2` (`versionCode` base `7177`, `afat` `71779`, `bundleAfat` `71771`)
 - **Identificador de paquete (Release):** `org.telegram.messenger.patatagram`
 - **Repositorio oficial:** <https://github.com/ishigami98/PatataGram>
 - **Historial de cambios:** [CHANGELOG.md](CHANGELOG.md)
@@ -21,8 +22,9 @@
 
 - **Ajustes propios de PatataGram (`PatataSettingsActivity`):** Panel nativo por tarjetas dividido en categorías (*Apariencia*, *Traducción*, *Transcripción de voz*, *Privacidad*, *Batería y red*, *Acerca de*).
 - **Personalización y temas (Twilight y Cotton Candy):** Paletas oscura y clara integradas mediante `.attheme` e iconografía propia.
+- **Efecto global de nieve navideña (`PatataSnowOverlayView`):** Animación de nieve superpuesta por toda la interfaz con modos *Automático* (8 de diciembre de 2026 al 2 de enero de 2027), *Siempre activada* y *Desactivada*, con pausa automática en segundo plano, ahorro de energía y movimiento reducido.
 - **Traducción manual y continua:** Diálogo `PatataTranslateAlert` y barra continua `PatataContinuousTranslateController` con selección de idioma, proveedor configurable (`google_web` / `telegram_native`), **modos de visualización** (*solo traducción* o *traducción + original*) y bandera del idioma original detectado.
-- **Historial de mensajes eliminados y conservación multimedia:** Base de datos SQLite local (`PatataDeletedMessagesDatabase`), conservación física de archivos multimedia compatibles antes de su borrado, visor dedicado (`PatataDeletedMessagesActivity`) y opción *«Conservar en el chat si los elimino yo»*.
+- **Historial de mensajes eliminados en dos etapas y conservación multimedia:** Base de datos SQLite local (`PatataDeletedMessagesDatabase`), conservación física de archivos multimedia compatibles en `patata_deleted_media/`, visor dedicado (`PatataDeletedMessagesActivity`), conservación del contenido original en el chat con etiqueta compacta `🗑️ Eliminado`, eliminación local permanente en segunda etapa con confirmación y protección de archivos compartidos.
 - **Controlador de usuarios bloqueados (`PatataBlockedUsersController`):** Opción para ocultar mensajes de usuarios bloqueados en grupos.
 - **Opciones de privacidad y reproducción:** Convertir notas de voz a música, permitir copia/reenvío, habilitar capturas de pantalla y opciones de modo fantasma (*ocultar escribiendo*, *ocultar vistas en historias*, *ocultar estado en línea*).
 
@@ -41,7 +43,7 @@
 
 ## Galería de capturas
 
-Capturas reales de **PatataGram `0.2.1-alpha`** (compilación `Release`):
+Capturas reales de **PatataGram** (compilación `Release`):
 
 ### Personalización e interfaz principal
 
@@ -66,6 +68,14 @@ Capturas reales de **PatataGram `0.2.1-alpha`** (compilación `Release`):
 
 ---
 
+## Novedades de la versión 1.2.2
+
+- **Efecto global de nieve navideña (`PatataSnowOverlayView`):** nieve animada por toda la aplicación con modos *Automático* (del 8 de diciembre al 2 de enero), *Siempre activada* y *Desactivada*, optimizada para pausarse en segundo plano y respetar ahorro de energía y animaciones reducidas.
+- **Mensajes eliminados mejorados:** conservación íntegra del contenido original en la burbuja (texto y multimedia disponible) junto a la etiqueta compacta `🗑️ Eliminado`, manteniendo la eliminación definitiva local en dos etapas.
+- **Correcciones de estabilidad:** limpieza segura de cabeceras de fecha y filtros en `ChatActivity`, prevención de borrado de mensajes vecinos y mejoras de reciclado en `ChatMessageCell`.
+
+---
+
 ## Requisitos de Android y arquitecturas soportadas
 
 - **Android mínimo (`minSdkVersion`):** Android 6.0 (API 23)
@@ -74,13 +84,14 @@ Capturas reales de **PatataGram `0.2.1-alpha`** (compilación `Release`):
 
 ---
 
-## Instalación manual
+## Instalación manual (GitHub Releases)
 
-Actualmente el APK `Release` está **pendiente de publicación manual** en <https://github.com/ishigami98/PatataGram/releases>. Una vez publicado:
+Actualmente el APK `Release` de la versión `1.2.2` está **pendiente de publicación manual** en <https://github.com/ishigami98/PatataGram/releases>. Cuando el desarrollador publique el lanzamiento:
 
-1. Descarga el `.apk` firmado correspondiente a tu arquitectura (`arm64-v8a`).
-2. Habilita la instalación desde orígenes desconocidos para tu navegador o gestor de archivos.
-3. Abre el `.apk` y completa la instalación.
+1. Abre la sección **Releases** del repositorio oficial: <https://github.com/ishigami98/PatataGram/releases>.
+2. Descarga el `.apk` firmado de la versión correspondiente (`arm64-v8a`).
+3. Habilita la instalación desde orígenes desconocidos para tu navegador o gestor de archivos.
+4. Abre el `.apk` y completa la instalación (si actualizas desde `1.2.1` Release oficial de PatataGram, se instala directamente encima conservando tus datos).
 
 > [!WARNING]
 > - El paquete de Release es `org.telegram.messenger.patatagram` y el de Debug es `org.telegram.messenger.patatagram.debug`.
@@ -140,6 +151,7 @@ Para notificaciones push FCM propias, sustituye los archivos `google-services.js
 
 ## Créditos y licencias
 
+- **Creado por:** `Ishigami` (`@ishigami98`) — *Created by Ishigami (@ishigami98)*.
 - **Proyecto base:** [Telegram para Android](https://github.com/DrKLO/Telegram) (`13.0.2`), © Nikolai Kudashov y colaboradores de Telegram.
 - **Licencia principal:** **GNU General Public License v2.0 o posterior (`GPL-2.0-or-later`)**, conservando íntegro el texto original en [LICENSE](LICENSE) y las atribuciones en [NOTICE.md](NOTICE.md).
 - **Dependencias de terceros:** Detalladas en [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

@@ -18541,10 +18541,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (currentMessageObject != null && currentMessageObject.isPatataDeletedMessage) {
             String badgeText = LocaleController.getString(R.string.PatataDeletedBadge);
             if (TextUtils.isEmpty(badgeText)) {
-                badgeText = "eliminado";
+                badgeText = "🗑️ Eliminado";
             }
             SpannableStringBuilder deletedSsb = new SpannableStringBuilder();
-            deletedSsb.append("🗑️ ").append(badgeText);
+            deletedSsb.append(badgeText);
             deletedSsb.setSpan(new android.text.style.ForegroundColorSpan(0xffeb5757), 0, deletedSsb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             CharSequence formattedBadge = Emoji.replaceEmoji(deletedSsb, Theme.chat_timePaint.getFontMetricsInt(), false);
             currentTimeString = TextUtils.concat(formattedBadge, " ", currentTimeString);

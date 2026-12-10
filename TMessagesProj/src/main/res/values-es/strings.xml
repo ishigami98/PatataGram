@@ -1491,10 +1491,12 @@
     <string name="PatataVoiceSavedSection">Transcripciones guardadas</string>
     <string name="PatataAboutDeviceTitle">Dispositivo y sistema</string>
     <string name="PatataAboutCreditsSection">Créditos y almacenamiento</string>
+    <string name="PatataAboutCreatorTitle">Desarrollado por</string>
+    <string name="PatataAboutCreatorUsernameTitle">Usuario</string>
     <string name="PatataAboutCreditsTitle">Créditos y desarrolladores</string>
-    <string name="PatataAboutCreditsValue">PatataGram Team • Basado en Telegram Android</string>
+    <string name="PatataAboutCreditsValue">Creado por Ishigami (@ishigami98) • Basado en Telegram Android</string>
     <string name="PatataDeletedMessageInChatNotice">Este mensaje ha sido eliminado.</string>
-    <string name="PatataDeletedBadge">eliminado</string>
+    <string name="PatataDeletedBadge">🗑️ Eliminado</string>
     <string name="PatataShowDeletedInChatTitle">Mostrar mensajes eliminados en el chat</string>
     <string name="PatataShowDeletedInChatDesc">Muestra directamente el contenido original de los mensajes eliminados en su posición cronológica con un aviso discreto.</string>
     <string name="PatataKeepSelfDeletedInChatTitle">Conservar en el chat si los elimino yo</string>
@@ -1519,6 +1521,15 @@
     <string name="PatataLiquidGlassWarningTitle">Aviso de rendimiento</string>
     <string name="PatataLiquidGlassWarningDesc">Liquid Glass utiliza sombreadores de desenfoque y refracción por GPU en tiempo real (Android 12+). En dispositivos de gama media o baja puede aumentar el uso de GPU y el consumo de batería.\n\n¿Deseas activarlo?</string>
     <string name="PatataLiquidGlassNotSupported">Liquid Glass requiere Android 12 (API 31) o superior.</string>
+    <string name="PatataSnowTitle">Nieve navideña</string>
+    <string name="PatataSnowDesc">Efecto estacional de nieve cayendo sobre toda la interfaz. El modo automático está activo del 8 de diciembre de 2026 al 2 de enero de 2027.</string>
+    <string name="PatataSnowModeAuto">Automático (8 dic – 2 ene)</string>
+    <string name="PatataSnowModeAlwaysOn">Siempre activada</string>
+    <string name="PatataSnowModeOff">Desactivada</string>
+    <string name="PatataPermanentDeleteTitle">¿Eliminar permanentemente?</string>
+    <string name="PatataPermanentDeleteMessage">Este mensaje se eliminará definitivamente de PatataGram. También se borrarán los datos y archivos multimedia almacenados en la caché. Esta acción no se puede deshacer.</string>
+    <string name="PatataPermanentDeleteConfirm">Eliminar permanentemente</string>
+    <string name="PatataPermanentDeleteError">No se pudo eliminar permanentemente el mensaje.</string>
     <string name="PatataLiquidGlassRestartNotice">Liquid Glass actualizado. Vuelve a abrir los chats o reinicia PatataGram si alguna superficie no se actualiza de inmediato.</string>
 
     <!-- Patata Material You -->

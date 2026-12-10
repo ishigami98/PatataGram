@@ -12,7 +12,8 @@ De conformidad con la licencia GNU GPL v2, este repositorio conserva íntegramen
 
 ## Modificaciones de PatataGram
 
-Las modificaciones, módulos adicionales (`org.telegram.messenger.patatagram`, `PatataSettingsActivity`, `PatataDeletedMessagesActivity`, `PatataTranslateAlert`, temas propios y recursos visuales) se distribuyen igualmente bajo **GNU General Public License v2.0 o posterior (GPL-2.0-or-later)**.
+- **Created by Ishigami (`@ishigami98`).**
+- Las modificaciones, módulos adicionales (`org.telegram.messenger.patatagram`, `PatataSettingsActivity`, `PatataDeletedMessagesActivity`, `PatataTranslateAlert`, temas propios y recursos visuales) se distribuyen igualmente bajo **GNU General Public License v2.0 o posterior (GPL-2.0-or-later)**.
 
 ## Marcas comerciales y afiliación
 

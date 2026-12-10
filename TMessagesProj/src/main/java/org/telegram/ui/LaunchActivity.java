@@ -312,6 +312,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private SizeNotifierFrameLayout backgroundTablet;
     public FrameLayout frameLayout;
     private FireworksOverlay fireworksOverlay;
+    private org.telegram.messenger.patatagram.PatataSnowOverlayView patataSnowOverlay;
     private BottomSheetTabsOverlay bottomSheetTabsOverlay;
     public DrawerLayoutContainer drawerLayoutContainer;
     private PasscodeViewDialog passcodeDialog;
@@ -542,6 +543,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 setVisibility(GONE);
             }
         });
+        frameLayout.addView(patataSnowOverlay = new org.telegram.messenger.patatagram.PatataSnowOverlayView(this), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         setupActionBarLayout();
         drawerLayoutContainer.setParentActionBarLayout(actionBarLayout);
         actionBarLayout.setDrawerLayoutContainer(drawerLayoutContainer);
@@ -6732,6 +6734,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onPause() {
         super.onPause();
         isResumed = false;
+        if (patataSnowOverlay != null) {
+            patataSnowOverlay.onHostPause();
+        }
         pipActivityHandler.onPause();
         NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.stopAllHeavyOperations, 4096);
         ApplicationLoader.mainInterfacePaused = true;
@@ -6858,6 +6863,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        if (patataSnowOverlay != null) {
+            patataSnowOverlay.onHostDestroy();
+            patataSnowOverlay = null;
+        }
         GramWalletStorageAuth.onActivityDestroyed(this);
         isActive = false;
         activeInstanceCount--;
@@ -6968,10 +6977,19 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     View feedbackView;
 
+    public void refreshPatataSnowOverlay() {
+        if (patataSnowOverlay != null) {
+            patataSnowOverlay.refreshActiveState();
+        }
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
         isResumed = true;
+        if (patataSnowOverlay != null) {
+            patataSnowOverlay.onHostResume();
+        }
         pipActivityHandler.onResume();
         if (onResumeStaticCallback != null) {
             onResumeStaticCallback.run();

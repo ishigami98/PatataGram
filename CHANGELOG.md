@@ -1,5 +1,47 @@
 # Registro de cambios (Changelog)
 
+## [1.2.2] — 2026-12-10
+
+- **Versión de PatataGram:** `1.2.2` (`PATATA_VERSION_CODE = 4`)
+- **Creador:** `Ishigami` (`@ishigami98`) — *Created by Ishigami (@ishigami98)*
+- **Proyecto base:** Telegram para Android `13.0.2` (`APP_VERSION_CODE = 7177`, `versionCode` `afat` = `71779`, `bundleAfat` = `71771`, commit base `68c6775ac`)
+- **Identificador de paquete Release:** `org.telegram.messenger.patatagram`
+
+### Novedades
+- **Efecto global de nieve navideña (`PatataSnowOverlayView`):** nieve animada mediante `Canvas` superpuesta en toda la interfaz sin interceptar eventos táctiles ni cubrir las barras del sistema.
+- Modos configurables desde **Ajustes → PatataGram → Apariencia → Nieve navideña**: **Automático**, **Siempre activada** y **Desactivada**.
+- Periodo automático activo del **8 de diciembre de 2026** al **2 de enero de 2027** (inclusive) según la fecha local del dispositivo.
+- Optimización de partículas (pool fijo sin asignaciones por frame) y gestión del ciclo de vida (pausa en segundo plano, pantalla apagada, ahorro de energía y animaciones reducidas).
+
+### Mensajes eliminados
+- Conservación íntegra del contenido original dentro del chat (texto, fotografías, vídeos, documentos, audio/notas de voz, stickers y GIFs disponibles).
+- Compatibilidad con texto y contenido multimedia disponible reconstruido desde `patata_deleted_media/`.
+- Nueva etiqueta visual compacta **`🗑️ Eliminado`** en rojo en la esquina inferior de la burbuja junto a la hora.
+- Mejoras en la reconstrucción de mensajes multimedia (`createDeletedMessageObject` / `applyPatataDeletedState`).
+- Conservación del sistema de **eliminación en dos etapas** (primera eliminación conserva el mensaje con su etiqueta; segunda eliminación solicita confirmación local para borrar definitivamente registro y archivos no compartidos).
+
+### Correcciones
+- Actualización segura de cabeceras de fecha en `ChatActivity.performPatataPermanentDelete` verificando `isDateObject` y `stableId` de la fecha correspondiente.
+- Limpieza sincronizada de `messagesByDays`, `messagesByDaysSorted`, `filteredMessagesByDays` y `chatAdapter.filteredMessages`.
+- Prevención de eliminación accidental de mensajes vecinos al retirar cabeceras de fecha huérfanas.
+- Correcciones en la visualización y reciclado de celdas (`ChatMessageCell.measureTime`) para evitar duplicación de la etiqueta o recortes de ancho.
+
+---
+
+## [1.2.1] — 2026-11-27
+
+- **Versión de PatataGram:** `1.2.1` (`PATATA_VERSION_CODE = 3`)
+- **Creador:** `Ishigami` (`@ishigami98`) — *Created by Ishigami (@ishigami98)*
+- **Proyecto base:** Telegram para Android `13.0.2` (`APP_VERSION_CODE = 7176`, `versionCode` `afat` = `71769`, commit base `68c6775ac`)
+- **Identificador de paquete Release:** `org.telegram.messenger.patatagram`
+
+### Cambios en identidad y versionado
+- Actualización de la versión visible de Android (`versionName`) y de PatataGram a **`1.2.1`**, con incremento monotónico de `versionCode` (`71759` → `71769` en `afat`).
+- Separación explícita entre la versión visible de PatataGram (`1.2.1`) y la versión base interna de Telegram (`13.0.2`) en `ConnectionsManager`, `BotWebViewContainer` y `SettingsActivity`.
+- Incorporación de los créditos del creador (**Ishigami** / `@ishigami98`) en la sección *Acerca de PatataGram* (`PatataSettingsActivity`), con acceso directo al perfil de Telegram al pulsar `@ishigami98`.
+
+---
+
 ## [0.2.1-alpha] — 2026-11-27
 
 - **Versión de PatataGram:** `0.2.1-alpha` (`PATATA_VERSION_CODE = 2`)

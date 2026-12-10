@@ -877,6 +877,65 @@ public final class PatataDeletedMessagesDatabase extends SQLiteOpenHelper {
         }
     }
 
+    public synchronized boolean deleteEntriesByMessageIds(int accountSlot, long dialogId, List<Integer> messageIds) {
+        if (dialogId == 0 || messageIds == null || messageIds.isEmpty()) {
+            return false;
+        }
+        List<Integer> validIds = new ArrayList<>();
+        for (int i = 0; i < messageIds.size(); i++) {
+            Integer mid = messageIds.get(i);
+            if (mid != null && mid != 0) {
+                validIds.add(mid);
+            }
+        }
+        if (validIds.isEmpty()) {
+            return false;
+        }
+        SQLiteDatabase db = null;
+        boolean inTransaction = false;
+        try {
+            db = getWritableDatabase();
+            db.beginTransaction();
+            inTransaction = true;
+
+            StringBuilder placeholders = new StringBuilder();
+            String[] args = new String[2 + validIds.size()];
+            args[0] = String.valueOf(accountSlot);
+            args[1] = String.valueOf(dialogId);
+            for (int i = 0; i < validIds.size(); i++) {
+                if (i > 0) {
+                    placeholders.append(',');
+                }
+                placeholders.append('?');
+                args[2 + i] = String.valueOf(validIds.get(i));
+            }
+            String where = "account_slot = ? AND dialog_id = ? AND message_id IN (" + placeholders + ")";
+
+            Set<String> candidatePaths = new HashSet<>();
+            collectPathsForQuery(
+                    db,
+                    "SELECT media_path, media_thumb_path FROM " + TABLE_MESSAGES + " WHERE " + where,
+                    args,
+                    candidatePaths
+            );
+            db.delete(TABLE_MESSAGES, where, args);
+            db.setTransactionSuccessful();
+            db.endTransaction();
+            inTransaction = false;
+
+            deleteUnreferencedFiles(db, candidatePaths);
+            return true;
+        } catch (Throwable ignore) {
+            if (db != null && inTransaction) {
+                try {
+                    db.endTransaction();
+                } catch (Throwable ignored) {
+                }
+            }
+            return false;
+        }
+    }
+
     public synchronized void clearAccountHistory(int accountSlot) {
         try {
             SQLiteDatabase db = getWritableDatabase();

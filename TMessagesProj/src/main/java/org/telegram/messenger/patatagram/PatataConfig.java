@@ -18,8 +18,10 @@ public final class PatataConfig {
     private static final String KEY_DELETED_DB_MIGRATED = "patata_deleted_db_migrated_v1";
 
     public static final String PROJECT_NAME = "PatataGram";
-    public static final String PATATA_VERSION_NAME = "0.2.1-alpha";
-    public static final int PATATA_VERSION_CODE = 2;
+    public static final String PATATA_VERSION_NAME = "1.2.2";
+    public static final int PATATA_VERSION_CODE = 4;
+    public static final String CREATOR_NAME = "Ishigami";
+    public static final String CREATOR_USERNAME = "ishigami98";
     public static final String VISUAL_IDENTITY_NAME = "Twilight & Cotton Candy";
 
     public static final String BASE_TELEGRAM_VERSION = "13.0.2";
@@ -92,6 +94,12 @@ public final class PatataConfig {
     public static final String KEY_GHOST_HIDE_TYPING = "patata_ghost_hide_typing";
     public static final String KEY_GHOST_HIDE_STORY_VIEWS = "patata_ghost_hide_story_views";
     public static final String KEY_GHOST_HIDE_ONLINE = "patata_ghost_hide_online";
+
+    // Configuración del efecto global de nieve navideña
+    public static final String KEY_SNOW_EFFECT_MODE = "patata_snow_effect_mode";
+    public static final int SNOW_MODE_AUTO = 0;
+    public static final int SNOW_MODE_ALWAYS_ON = 1;
+    public static final int SNOW_MODE_OFF = 2;
 
     // Paleta Twilight — Modo Oscuro (Inspirada en Discord Nitro, verificada WCAG 2.1)
     public static final int COLOR_TWILIGHT_BG_PRIMARY = 0xFF141122;
@@ -872,5 +880,47 @@ public final class PatataConfig {
 
     public static String getBaseTelegramSummary() {
         return "Telegram for Android v" + BASE_TELEGRAM_VERSION + " (" + BASE_TELEGRAM_CODE + ") • " + BASE_TELEGRAM_COMMIT;
+    }
+
+    public static int getSnowEffectMode() {
+        SharedPreferences prefs = getPreferences();
+        if (prefs == null) {
+            return SNOW_MODE_AUTO;
+        }
+        int mode = prefs.getInt(KEY_SNOW_EFFECT_MODE, SNOW_MODE_AUTO);
+        if (mode < SNOW_MODE_AUTO || mode > SNOW_MODE_OFF) {
+            return SNOW_MODE_AUTO;
+        }
+        return mode;
+    }
+
+    public static void setSnowEffectMode(int mode) {
+        int normalized = (mode < SNOW_MODE_AUTO || mode > SNOW_MODE_OFF) ? SNOW_MODE_AUTO : mode;
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putInt(KEY_SNOW_EFFECT_MODE, normalized).apply();
+        }
+    }
+
+    public static boolean isWithinHolidaySnowWindow() {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        int year = cal.get(java.util.Calendar.YEAR);
+        int month = cal.get(java.util.Calendar.MONTH);
+        int day = cal.get(java.util.Calendar.DAY_OF_MONTH);
+        if (year == 2026 && month == java.util.Calendar.DECEMBER && day >= 8) {
+            return true;
+        }
+        return year == 2027 && month == java.util.Calendar.JANUARY && day <= 2;
+    }
+
+    public static boolean isSnowEffectEnabledForCurrentState() {
+        int mode = getSnowEffectMode();
+        if (mode == SNOW_MODE_ALWAYS_ON) {
+            return true;
+        }
+        if (mode == SNOW_MODE_OFF) {
+            return false;
+        }
+        return isWithinHolidaySnowWindow();
     }
 }
