@@ -1,5 +1,27 @@
 # Registro de cambios (Changelog)
 
+## [1.2.4] — 2026-12-18
+
+- **Versión de PatataGram:** `1.2.4` (`PATATA_VERSION_CODE = 6`)
+- **Creador:** `Ishigami` (`@ishigami98`) — *Created by Ishigami (@ishigami98)*
+- **Proyecto base:** Telegram para Android `13.0.2` (`APP_VERSION_CODE = 7179`, `versionCode` `afat` = `71799`, `bundleAfat` = `71791`, commit base `68c6775ac`)
+- **Identificador de paquete Release:** `org.telegram.messenger.patatagram`
+
+### Liquid Glass, Blur y fondo global
+- Alineación vertical exacta del fondo global (`createScreenAlignedDrawable`) entre `ActionBar` y `fragmentView`, respetando los colores originales (`actionBarDefault`, `windowBackgroundWhite`, `windowBackgroundGray`) cuando no hay wallpaper personalizado.
+- Activación completa de cristal esmerilado (`CONTENT_FROST` / `FROSTED_CHROME`) tanto en modo **Liquid Glass** como en modo **Blur** en `PatataSectionGlassHelper`, `RecyclerListView` y `UniversalAdapter`.
+- Propagación de fondo global y cristal esmerilado a `QrActivity` (preservando la tarjeta QR blanca), `PatataDesignStyleActivity`, `ChatbotsActivity`, `StickersActivity`, `WebBrowserSettings`, `UserInfoActivity` (canal personal), `DefaultThemesPreviewCell` (*Browse Themes*), `ThemesHorizontalListCell` (*Build my own theme*), `CacheControlActivity`, `CachedMediaLayout`, `DataUsage2Activity`, `PremiumPreviewFragment` (tarjeta de planes), `GradientHeaderActivity` (*Telegram Stars*), `CallLogActivity`, `InviteContactsActivity`, `GroupCreateActivity` y `GroupCreateSectionCell` / `GraySectionCell`.
+
+### Ventanas modales y BottomSheets
+- Corrección de `AlertDialog`, `BottomSheet`, `BottomSheetWithRecyclerListView`, `NewContactBottomSheet`, `UserSelectorBottomSheet` (*Send a Gift*), `ChatAttachAlert`, `ChatAttachAlertPhotoLayout` (botón *Allow Access to Camera*) y `UsersAlertBase` (*Join Requests*) con cristal esmerilado en el panel inferior y área exterior superior limpia y transparente.
+- Limpieza de ciclo de vida del backdrop (`unbindCrossWindowFrostedBackdrop`), actualización dinámica de `fallbackBg` en `ChatAttachAlert` y coordenadas relativas a `rootView` para compatibilidad con Samsung DeX y multiventana.
+
+### Navegación, transiciones y Actualizador
+- Eliminación del parpadeo de color sólido en frame 0 al presentar fragmentos en `ActionBarLayout`, restauración simétrica de visibilidad de `ActionBar` en swipe-back, `closeLastFragment()` y `bringToFront()`, y eliminación de fondo sólido inferior en `ProfileActivity` y recorte superior del avatar en `SettingsActivity`.
+- Mejoras en el actualizador integrado: esquinas redondeadas limpias en `PatataUpdateDialog`, renderizado seguro de notas HTML en `PatataReleaseNotesParser` y eliminación del parpadeo de la lista en `PatataSettingsActivity` durante la descarga.
+
+---
+
 ## [1.2.3] — 2026-12-18 (Update System Preview)
 
 - **Versión de PatataGram:** `1.2.3` (`PATATA_VERSION_CODE = 5`)

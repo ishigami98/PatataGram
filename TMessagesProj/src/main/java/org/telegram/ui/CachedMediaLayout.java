@@ -542,7 +542,13 @@ public class CachedMediaLayout extends FrameLayout implements NestedSizeNotifier
             switch (viewType) {
                 case VIEW_TYPE_CHAT:
                     CacheControlActivity.UserCell userCell = new CacheControlActivity.UserCell(getContext(), null);
-                    userCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                            || org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                                    != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                        userCell.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                    } else {
+                        userCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    }
                     view = userCell;
                     break;
             }

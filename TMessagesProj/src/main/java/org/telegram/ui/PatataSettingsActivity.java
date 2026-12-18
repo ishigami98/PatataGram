@@ -190,6 +190,8 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
 
     @androidx.annotation.Nullable
     private org.telegram.messenger.patatagram.ui.PatataUpdateDialog activeUpdateDialog;
+    @androidx.annotation.Nullable
+    private PatataUpdateManager.State lastNotifiedUpdateState;
     private boolean pendingOpenModalAfterCheck = false;
 
     private void showUpdateModalIfPossible() {
@@ -200,13 +202,23 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
             return;
         }
         activeUpdateDialog = new org.telegram.messenger.patatagram.ui.PatataUpdateDialog(getParentActivity());
+        activeUpdateDialog.setOnDismissListener(dialog -> {
+            if (listView != null && listView.adapter != null) {
+                listView.adapter.update(true);
+            }
+        });
         activeUpdateDialog.show();
     }
 
     @Override
     public void onUpdateStateChanged(@androidx.annotation.NonNull PatataUpdateManager.State state) {
-        if (listView != null && listView.adapter != null) {
-            listView.adapter.update(true);
+        final boolean dialogShowing = activeUpdateDialog != null && activeUpdateDialog.isShowing();
+        final boolean stateChanged = lastNotifiedUpdateState != state;
+        lastNotifiedUpdateState = state;
+        if (!dialogShowing || (stateChanged && state != PatataUpdateManager.State.DOWNLOADING)) {
+            if (listView != null && listView.adapter != null) {
+                listView.adapter.update(true);
+            }
         }
         if (state != PatataUpdateManager.State.CHECKING && pendingOpenModalAfterCheck) {
             pendingOpenModalAfterCheck = false;

@@ -305,6 +305,13 @@ public class QrActivity extends BaseFragment {
         backgroundView = new View(context) {
             @Override
             protected void onDraw(Canvas canvas) {
+                final org.telegram.messenger.patatagram.PatataHomeWallpaperManager wm =
+                        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance();
+                if (wm.isWallpaperActive()) {
+                    wm.drawWallpaper(canvas, getWidth(), getHeight(), isCurrentThemeDark ? 0xFF121A2A : 0xFF9BC38F, 0f, 0f);
+                    super.onDraw(canvas);
+                    return;
+                }
                 canvas.drawColor(isCurrentThemeDark ? 0xFF121A2A : 0xFF9BC38F);
                 if (prevMotionDrawable != null) {
                     prevMotionDrawable.setBounds(0, 0, getWidth(), getHeight());
@@ -1454,6 +1461,7 @@ public class QrActivity extends BaseFragment {
             rootLayout = new FrameLayout(context) {
 
                 private final Rect backgroundPadding = new Rect();
+                private org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataPanelGlass;
 
                 {
                     backgroundPaint.setColor(fragment.getThemedColor(Theme.key_windowBackgroundWhite));
@@ -1508,7 +1516,38 @@ public class QrActivity extends BaseFragment {
 
                 @Override
                 protected void dispatchDraw(@NonNull Canvas canvas) {
-                    if (prevIsPortrait) {
+                    if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                            != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                        if (patataPanelGlass == null) {
+                            patataPanelGlass = new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(this, null)
+                                    .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.BOTTOM_SHEET)
+                                    .setFrostedBlurMode(true)
+                                    .setShadowEnabled(false)
+                                    .setSolidColorKey(Theme.key_dialogBackground);
+                            final int fallbackBg = fragment.getThemedColor(Theme.key_dialogBackground);
+                            patataPanelGlass.getBackdrop().setFallbackColor(fallbackBg);
+                            final int[] panelLoc = new int[2];
+                            final int[] bgLoc = new int[2];
+                            patataPanelGlass.getBackdrop().setPrimaryRecorder((c, w, h) -> {
+                                c.drawColor(fallbackBg);
+                                if (backgroundView != null && backgroundView.getWidth() > 0 && backgroundView.getHeight() > 0) {
+                                    this.getLocationOnScreen(panelLoc);
+                                    backgroundView.getLocationOnScreen(bgLoc);
+                                    final int saveBg = c.save();
+                                    c.translate(bgLoc[0] - panelLoc[0], bgLoc[1] - panelLoc[1]);
+                                    backgroundView.draw(c);
+                                    c.restoreToCount(saveBg);
+                                }
+                            });
+                        }
+                        if (prevIsPortrait) {
+                            patataPanelGlass.setCornerRadii(dp(18), dp(18), 0f, 0f);
+                        } else {
+                            patataPanelGlass.setCornerRadii(dp(14), 0f, 0f, dp(14));
+                        }
+                        patataPanelGlass.setBounds(0, 0, getWidth(), getHeight());
+                        patataPanelGlass.draw(canvas);
+                    } else if (prevIsPortrait) {
                         backgroundDrawable.setBounds(-backgroundPadding.left, -backgroundPadding.top, getWidth() + backgroundPadding.right, getHeight() + backgroundPadding.bottom);
                         backgroundDrawable.draw(canvas);
                     } else {

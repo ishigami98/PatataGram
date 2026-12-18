@@ -333,7 +333,9 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 }
             }
         };
-        searchField.setBackgroundColor(getThemedColor(Theme.key_dialogBackground));
+        final boolean patataGlass = org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID;
+        searchField.setBackgroundColor(patataGlass ? android.graphics.Color.TRANSPARENT : getThemedColor(Theme.key_dialogBackground));
         searchField.setOnSearchTextChange(this::onSearch);
         searchField.setHintText(getString(!selectedIds.isEmpty() || type == TYPE_STARS || type == TYPE_STAR_GIFT || type == TYPE_TRANSFER || type == TYPE_CALL ? R.string.Search : R.string.GiftPremiumUsersSearchHint), false);
 
@@ -352,7 +354,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         buttonContainer.setClickable(true);
         buttonContainer.setOrientation(LinearLayout.VERTICAL);
         buttonContainer.setPadding(dp(10), dp(10), dp(10), dp(10));
-        buttonContainer.setBackgroundColor(Theme.getColor(Theme.key_dialogBackground, resourcesProvider));
+        buttonContainer.setBackgroundColor(patataGlass ? android.graphics.Color.TRANSPARENT : Theme.getColor(Theme.key_dialogBackground, resourcesProvider));
         if (type == TYPE_CALL) {
             LinearLayout videoLayout = new LinearLayout(context);
             videoLayout.setPadding(dp(12), dp(4), dp(12), dp(4));

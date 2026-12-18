@@ -5,10 +5,10 @@
 
 **PatataGram** es un cliente Android independiente y de código abierto basado en **Telegram para Android (`13.0.2`)**, enfocado en la personalización visual, traducción integrada, historial local de mensajes eliminados, herramientas de privacidad y control de energía.
 
-- **Versión actual de PatataGram:** `1.2.3` (*Update System Preview*)
+- **Versión actual de PatataGram:** `1.2.4`
 - **Creador:** `Ishigami` (`@ishigami98`)
-- **Estado del proyecto:** En desarrollo activo (versión `1.2.3 — Update System Preview` preparada en código fuente, pendiente de compilación `Release` y publicación manual en GitHub Releases)
-- **Proyecto base:** Telegram para Android `13.0.2` (`versionCode` base `7178`, `afat` `71789`, `bundleAfat` `71781`)
+- **Estado del proyecto:** En desarrollo activo (versión `1.2.4` preparada en código fuente, pendiente de compilación manual y publicación en GitHub Releases)
+- **Proyecto base:** Telegram para Android `13.0.2` (`versionCode` base `7179`, `afat` `71799`, `bundleAfat` `71791`)
 - **Identificador de paquete (Release):** `org.telegram.messenger.patatagram`
 - **Repositorio oficial:** <https://github.com/ishigami98/PatataGram>
 - **Historial de cambios:** [CHANGELOG.md](CHANGELOG.md)
@@ -70,15 +70,14 @@ Capturas reales de **PatataGram** (compilación `Release`):
 
 ---
 
-## Novedades de la versión 1.2.3 — Update System Preview
+## Novedades de la versión 1.2.4
 
-- **Actualizador integrado in-app (Vista previa):** diálogo modal Frosted Glass (`PatataUpdateDialog`), notas de versión Markdown seguras (`PatataReleaseNotesParser`), descarga con progreso real y cancelación segura, validación de redirecciones HTTPS/SHA-256/firma y apertura del instalador oficial de Android mediante `FileProvider`.
-- **Liquid Glass unificado y estabilización visual:** perfiles ópticos adaptativos (`FOCAL_LENS`, `FLOATING_CONTROL`, `FROSTED_CHROME`, `CONTENT_FROST`), material esmerilado neutro sin wallpaper en tema claro y oscuro, propagación a diálogos (`AlertDialog`), `BottomSheet`, `ActionBar` y submenús nativos, y separación estricta entre Liquid Glass, Blur y Color sólido.
-- **Editor de fondo global y selector inteligente de galerías (`PatataGalleryPicker`):** prioriza la galería nativa del fabricante (Samsung Gallery, Xiaomi Gallery, OPPO/OnePlus/Huawei/vivo/Motorola/Google Photos) con fallback automático a Files (`ACTION_OPEN_DOCUMENT`).
-- **Estabilidad y UX:** eliminada la solicitud automática de «Alertas en pantalla completa» al abrir/actualizar en Android 14+ (conservando intactas las llamadas entrantes VoIP), corregidos títulos superpuestos de `ActionBar` y franjas sólidas en submenús de Privacidad, Carpetas, Autodestrucción y Almacenamiento.
+- **Cristal esmerilado y fondos continuos en toda la app:** alineación exacta del fondo global entre la barra superior y el contenido, eliminando saltos, repeticiones y franjas oscuras en Ajustes, Privacidad, Notificaciones, Datos, Almacenamiento, Llamadas, Código QR, Stickers, Automatización, Navegador web, Invitar amigos y Telegram Stars/Premium.
+- **Ventanas, menús y selectores mejorados:** cristal esmerilado legible en ventanas emergentes, diálogos, *Nuevo contacto*, *Cumpleaños*, *Passkeys*, *Enviar regalo*, *Solicitudes de unión* y el panel de adjuntos (incluido el botón de permiso de cámara), manteniendo visible el chat real detrás del panel.
+- **Transiciones más suaves y navegación más limpia:** eliminados parpadeos de color sólido al abrir pantallas, textos superpuestos al cambiar de sección y el recorte superior de la foto de perfil en Ajustes.
+- **Actualizador integrado más limpio:** notas de versión bien formateadas, esquinas redondeadas limpias y descargas sin parpadeos en la pantalla de actualizaciones.
 
-> [!NOTE]
-> Esta versión tiene carácter de **vista previa** para el sistema de actualizaciones in-app. Su flujo completo entre dos versiones instaladas queda pendiente de validación física una vez publicada la Release `1.2.3` y una versión posterior.
+*(Consulta el detalle completo en [CHANGELOG.md](CHANGELOG.md) y en [docs/releases/PATATAGRAM_1.2.4_RELEASE_NOTES.md](docs/releases/PATATAGRAM_1.2.4_RELEASE_NOTES.md).)*
 
 ---
 
@@ -92,12 +91,12 @@ Capturas reales de **PatataGram** (compilación `Release`):
 
 ## Instalación manual (GitHub Releases)
 
-Actualmente el APK `Release` de la versión `1.2.3` está **pendiente de publicación manual** en <https://github.com/ishigami98/PatataGram/releases>. Cuando el desarrollador publique el lanzamiento:
+Actualmente el APK `Release` de la versión `1.2.4` está **pendiente de publicación manual** en <https://github.com/ishigami98/PatataGram/releases>. Cuando el desarrollador publique el lanzamiento:
 
 1. Abre la sección **Releases** del repositorio oficial: <https://github.com/ishigami98/PatataGram/releases>.
-2. Descarga el `.apk` firmado de la versión correspondiente (`PatataGram-1.2.3.apk`, `arm64-v8a`).
+2. Descarga el `.apk` firmado de la versión correspondiente (`PatataGram-1.2.4.apk`, `arm64-v8a`).
 3. Habilita la instalación desde orígenes desconocidos para tu navegador o gestor de archivos.
-4. Abre el `.apk` y completa la instalación (si actualizas desde `1.2.2` Release oficial de PatataGram, se instala directamente encima conservando tus datos).
+4. Abre el `.apk` y completa la instalación (si actualizas desde una versión Release oficial anterior de PatataGram, se instala directamente encima conservando tus datos).
 
 > [!WARNING]
 > - El paquete de Release es `org.telegram.messenger.patatagram` y el de Debug es `org.telegram.messenger.patatagram.debug`.

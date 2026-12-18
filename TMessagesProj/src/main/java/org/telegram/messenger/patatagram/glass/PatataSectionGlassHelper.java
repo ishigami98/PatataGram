@@ -70,7 +70,8 @@ public final class PatataSectionGlassHelper {
         if (alpha <= 0f || rect.width() <= 0f || rect.height() <= 0f) {
             return;
         }
-        if (!PatataGlassConfig.isDesignLiquidGlass()
+        if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                        == org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID
                 || Build.VERSION.SDK_INT < Build.VERSION_CODES.S
                 || !canvas.isHardwareAccelerated()) {
             RecyclerListView.drawBackgroundRect(canvas, rect, topRadius, bottomRadius, alpha, resourcesProvider);
@@ -102,8 +103,33 @@ public final class PatataSectionGlassHelper {
             drawablePool.add(drawable);
         }
 
-        final float offsetX = listView.getLeft() + listView.getTranslationX() + rect.left;
-        final float offsetY = listView.getTop() + listView.getTranslationY() + rect.top;
+        final float offsetX;
+        final float offsetY;
+        final int captureW;
+        final int captureH;
+        if (listView.isAttachedToWindow()) {
+            final int[] listLoc = new int[2];
+            final int[] rootLoc = new int[2];
+            listView.getLocationOnScreen(listLoc);
+            final android.view.View root = listView.getRootView();
+            if (root != null && root.getWidth() > 0 && root.getHeight() > 0) {
+                root.getLocationOnScreen(rootLoc);
+                offsetX = rect.left;
+                offsetY = (listLoc[1] - rootLoc[1]) + rect.top;
+                captureW = Math.max(effectiveW, root.getWidth());
+                captureH = Math.max(effectiveH, root.getHeight());
+            } else {
+                offsetX = listView.getLeft() + listView.getTranslationX() + rect.left;
+                offsetY = listView.getTop() + listView.getTranslationY() + rect.top;
+                captureW = effectiveW;
+                captureH = effectiveH;
+            }
+        } else {
+            offsetX = listView.getLeft() + listView.getTranslationX() + rect.left;
+            offsetY = listView.getTop() + listView.getTranslationY() + rect.top;
+            captureW = effectiveW;
+            captureH = effectiveH;
+        }
         final float mx = lastMotionX;
         final float my = lastMotionY;
 
@@ -114,7 +140,7 @@ public final class PatataSectionGlassHelper {
             c.save();
             c.translate(-offsetX, -offsetY);
             if (PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
-                PatataHomeWallpaperManager.getInstance().drawWallpaper(c, effectiveW, effectiveH, effectiveBg, mx, my);
+                PatataHomeWallpaperManager.getInstance().drawWallpaper(c, captureW, captureH, effectiveBg, mx, my);
             } else {
                 c.drawColor(effectiveBg);
             }
@@ -162,12 +188,11 @@ public final class PatataSectionGlassHelper {
 
         final Theme.ResourcesProvider rp = fragment.getResourceProvider();
         final int fallbackBg = Theme.getColor(Theme.key_windowBackgroundGray, rp);
-        rootContainer.setBackground(PatataHomeWallpaperManager.getInstance().createDrawable(fallbackBg, null, rp));
+        rootContainer.setBackground(PatataHomeWallpaperManager.getInstance().createScreenAlignedDrawable(rootContainer, fallbackBg, null, rp));
 
         actionBar.setAddToContainer(false);
         actionBar.setOccupyStatusBar(true);
-        actionBar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-        actionBar.setBackground(null);
+        actionBar.setBackground(PatataHomeWallpaperManager.getInstance().createScreenAlignedDrawable(actionBar, fallbackBg, null, rp));
         actionBar.setCastShadows(false);
         if (actionBar.getParent() instanceof android.view.ViewGroup) {
             ((android.view.ViewGroup) actionBar.getParent()).removeView(actionBar);
@@ -306,6 +331,91 @@ public final class PatataSectionGlassHelper {
         return null;
     }
 
+    public interface FallbackColorProvider {
+        int getFallbackColor();
+    }
+
+    /**
+     * Vincula un backdrop esmerilado seguro para diálogos y BottomSheets:
+     * 1) Pinta primero el color base / wallpaper global alineado a pantalla (nunca queda transparente vacío).
+     * 2) Captura encima la vista del fragmento activo si está en otra ventana y no es ancestro/descendiente.
+     */
+    public static void bindCrossWindowFrostedBackdrop(
+            @NonNull PatataLiquidGlassDrawable drawable,
+            @NonNull android.view.View hostView,
+            int fallbackColor
+    ) {
+        bindCrossWindowFrostedBackdrop(drawable, hostView, () -> fallbackColor);
+    }
+
+    public static void bindCrossWindowFrostedBackdrop(
+            @NonNull PatataLiquidGlassDrawable drawable,
+            @NonNull android.view.View hostView,
+            @NonNull FallbackColorProvider fallbackColorProvider
+    ) {
+        drawable.setHostView(hostView);
+        drawable.getBackdrop().setFallbackColor(fallbackColorProvider.getFallbackColor());
+        final int[] srcLoc = new int[2];
+        final int[] dstLoc = new int[2];
+        final int[] rootLoc = new int[2];
+        drawable.getBackdrop().setPrimaryRecorder((canvas, w, h) -> {
+            final int fallbackColor = fallbackColorProvider.getFallbackColor();
+            if (fallbackColor != android.graphics.Color.TRANSPARENT) {
+                canvas.drawColor(fallbackColor);
+            }
+            final android.view.View sourceView = resolveSafeCrossWindowBackdropSource(hostView);
+            hostView.getLocationOnScreen(dstLoc);
+            final android.graphics.Rect db = drawable.getBounds();
+            final int absLeft = dstLoc[0] + db.left;
+            final int absTop = dstLoc[1] + db.top;
+            final org.telegram.messenger.patatagram.PatataHomeWallpaperManager wm =
+                    org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance();
+            if (wm.isWallpaperActive()) {
+                final android.view.View refRoot = (sourceView != null && sourceView.getRootView() != null)
+                        ? sourceView.getRootView()
+                        : hostView.getRootView();
+                final int refW = (refRoot != null && refRoot.getWidth() > 0)
+                        ? Math.max(w, refRoot.getWidth())
+                        : Math.max(w, org.telegram.messenger.AndroidUtilities.displaySize.x);
+                final int refH = (refRoot != null && refRoot.getHeight() > 0)
+                        ? Math.max(h, refRoot.getHeight())
+                        : Math.max(h, org.telegram.messenger.AndroidUtilities.displaySize.y);
+                int rootX = 0;
+                int rootY = 0;
+                if (refRoot != null && refRoot.isAttachedToWindow()) {
+                    refRoot.getLocationOnScreen(rootLoc);
+                    rootX = rootLoc[0];
+                    rootY = rootLoc[1];
+                }
+                final int saveWp = canvas.save();
+                canvas.translate(-(absLeft - rootX), -(absTop - rootY));
+                wm.drawWallpaper(canvas, refW, refH, fallbackColor, 0f, 0f);
+                canvas.restoreToCount(saveWp);
+            }
+            if (sourceView != null && sourceView != hostView
+                    && !isDescendantOf(hostView, sourceView) && !isDescendantOf(sourceView, hostView)
+                    && sourceView.getWidth() > 0 && sourceView.getHeight() > 0) {
+                sourceView.getLocationOnScreen(srcLoc);
+                final int saveSrc = canvas.save();
+                canvas.translate(srcLoc[0] - absLeft, srcLoc[1] - absTop);
+                try {
+                    sourceView.draw(canvas);
+                } catch (Throwable ignored) {
+                }
+                canvas.restoreToCount(saveSrc);
+            }
+        });
+    }
+
+    public static void unbindCrossWindowFrostedBackdrop(@Nullable PatataLiquidGlassDrawable drawable) {
+        if (drawable == null) {
+            return;
+        }
+        drawable.getBackdrop().setSourceView(null);
+        drawable.getBackdrop().setPrimaryRecorder(null);
+        drawable.setHostView(null);
+    }
+
     private static boolean isDescendantOf(@NonNull android.view.View view, @NonNull android.view.View potentialAncestor) {
         android.view.ViewParent parent = view.getParent();
         while (parent != null) {
@@ -317,6 +427,9 @@ public final class PatataSectionGlassHelper {
         return false;
     }
 
+    private static final java.util.WeakHashMap<android.view.View, Boolean> PROPAGATED_VIEWS =
+            new java.util.WeakHashMap<>();
+
     public static void propagateGlobalWallpaperIfEligible(
             @NonNull org.telegram.ui.ActionBar.BaseFragment fragment,
             @Nullable android.view.View fragmentView
@@ -326,21 +439,50 @@ public final class PatataSectionGlassHelper {
                 || fragment instanceof org.telegram.ui.DialogsActivity) {
             return;
         }
+        final Theme.ResourcesProvider rp = fragment.getResourceProvider();
+        final org.telegram.ui.ActionBar.ActionBar ab = fragment.getActionBar();
+        final boolean shouldAlignActionBar = ab != null
+                && !(fragment instanceof org.telegram.ui.QrActivity)
+                && PatataHomeWallpaperManager.getInstance().isWallpaperActive();
+        if (shouldAlignActionBar && ab.getBackground() instanceof android.graphics.drawable.ColorDrawable) {
+            final int abColor = ((android.graphics.drawable.ColorDrawable) ab.getBackground()).getColor();
+            if (abColor != android.graphics.Color.TRANSPARENT) {
+                final int abKey = abColor == Theme.getColor(Theme.key_actionBarDefault, rp)
+                        ? Theme.key_actionBarDefault
+                        : -1;
+                ab.setBackground(PatataHomeWallpaperManager.getInstance().createScreenAlignedDrawable(
+                        ab, abColor, abKey, null, rp
+                ));
+                ab.setShadowAlpha(0);
+                ab.setCastShadows(false);
+            }
+        }
+        if (PROPAGATED_VIEWS.containsKey(fragmentView)) {
+            return;
+        }
         final android.graphics.drawable.Drawable bg = fragmentView.getBackground();
         if (!(bg instanceof android.graphics.drawable.ColorDrawable)) {
             return;
         }
-        final Theme.ResourcesProvider rp = fragment.getResourceProvider();
         final int grayColor = Theme.getColor(Theme.key_windowBackgroundGray, rp);
         final int whiteColor = Theme.getColor(Theme.key_windowBackgroundWhite, rp);
         final int currentColor = ((android.graphics.drawable.ColorDrawable) bg).getColor();
         if (currentColor != grayColor && currentColor != whiteColor) {
             return;
         }
+        final int viewColorKey = currentColor == whiteColor
+                ? Theme.key_windowBackgroundWhite
+                : Theme.key_windowBackgroundGray;
+        PROPAGATED_VIEWS.put(fragmentView, Boolean.TRUE);
         final android.view.ViewGroup group = (android.view.ViewGroup) fragmentView;
-        fragmentView.setBackground(PatataHomeWallpaperManager.getInstance().createDrawable(currentColor, null, rp));
+        fragmentView.setBackground(PatataHomeWallpaperManager.getInstance().createScreenAlignedDrawable(
+                fragmentView, currentColor, viewColorKey, null, rp
+        ));
         final PatataHomeWallpaperManager.Listener wpListener = () -> {
             fragmentView.invalidate();
+            if (ab != null) {
+                ab.invalidate();
+            }
             for (int i = 0; i < group.getChildCount(); i++) {
                 final android.view.View child = group.getChildAt(i);
                 if (child instanceof RecyclerListView) {

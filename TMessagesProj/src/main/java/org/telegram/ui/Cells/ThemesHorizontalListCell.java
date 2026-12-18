@@ -689,7 +689,12 @@ public class ThemesHorizontalListCell extends RecyclerListView implements Notifi
         currentType = type;
         this.fragment = fragment;
 
-        if (type == ThemeActivity.THEME_TYPE_OTHER) {
+        final boolean patataGlass = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                || org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                        != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID;
+        if (patataGlass) {
+            setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        } else if (type == ThemeActivity.THEME_TYPE_OTHER) {
             setBackgroundColor(Theme.getColor(Theme.key_dialogBackground));
         } else {
             setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));

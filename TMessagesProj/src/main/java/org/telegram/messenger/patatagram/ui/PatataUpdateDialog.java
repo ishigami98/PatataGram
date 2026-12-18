@@ -102,6 +102,8 @@ public class PatataUpdateDialog extends Dialog implements PatataUpdateManager.Li
         final Window window = getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.getDecorView().setBackground(null);
+            window.getDecorView().setPadding(0, 0, 0, 0);
             window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -128,6 +130,7 @@ public class PatataUpdateDialog extends Dialog implements PatataUpdateManager.Li
         cardGlass = new PatataLiquidGlassDrawable(null, null);
         cardGlass.setSurfacePreset(LiquidGlassSurfaceEffect.SurfacePreset.DIALOG)
                 .setFrostedBlurMode(true)
+                .setShadowEnabled(false)
                 .setCornerRadius(dp(22))
                 .setSolidColorKey(Theme.key_dialogBackground);
 
@@ -136,21 +139,16 @@ public class PatataUpdateDialog extends Dialog implements PatataUpdateManager.Li
             protected void onAttachedToWindow() {
                 super.onAttachedToWindow();
                 if (cardGlass != null) {
-                    cardGlass.setHostView(this);
-                    if (cardGlass.getBackdrop().getSourceView() == null) {
-                        cardGlass.getBackdrop().setSourceView(
-                                PatataSectionGlassHelper.resolveSafeCrossWindowBackdropSource(this)
-                        );
-                    }
+                    PatataSectionGlassHelper.bindCrossWindowFrostedBackdrop(
+                            cardGlass, this, Theme.getColor(Theme.key_dialogBackground)
+                    );
                 }
             }
 
             @Override
             protected void onDetachedFromWindow() {
                 super.onDetachedFromWindow();
-                if (cardGlass != null) {
-                    cardGlass.getBackdrop().setSourceView(null);
-                }
+                PatataSectionGlassHelper.unbindCrossWindowFrostedBackdrop(cardGlass);
             }
 
             @Override
@@ -174,6 +172,10 @@ public class PatataUpdateDialog extends Dialog implements PatataUpdateManager.Li
         cardView.setOrientation(LinearLayout.VERTICAL);
         cardView.setBackground(cardGlass);
         cardView.setClickable(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            cardView.setElevation(0f);
+            cardView.setStateListAnimator(null);
+        }
         cardView.setOutlineProvider(new ViewOutlineProvider() {
             @Override
             public void getOutline(View view, Outline outline) {

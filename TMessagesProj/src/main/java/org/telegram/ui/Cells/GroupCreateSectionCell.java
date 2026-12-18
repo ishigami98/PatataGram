@@ -31,7 +31,10 @@ public class GroupCreateSectionCell extends FrameLayout {
 
     public GroupCreateSectionCell(Context context) {
         super(context);
-        setBackgroundColor(Theme.getColor(Theme.key_graySection));
+        final boolean patataTransparent = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                || org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                        != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID;
+        setBackgroundColor(patataTransparent ? android.graphics.Color.TRANSPARENT : Theme.getColor(Theme.key_graySection));
 
         drawable = getResources().getDrawable(R.drawable.shadowdown);
         drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_groupcreate_sectionShadow), PorterDuff.Mode.MULTIPLY));

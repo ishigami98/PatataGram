@@ -59,6 +59,11 @@ public class PatataDesignStyleActivity extends BaseFragment {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle(LocaleController.getString(R.string.PatataDesignStyleTitle));
         actionBar.setAllowOverlayTitle(true);
+        actionBar.setBackground(PatataHomeWallpaperManager.getInstance().createScreenAlignedDrawable(
+                actionBar, getThemedColor(Theme.key_windowBackgroundGray), null, resourceProvider
+        ));
+        actionBar.setShadowAlpha(0);
+        actionBar.setCastShadows(false);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -70,8 +75,8 @@ public class PatataDesignStyleActivity extends BaseFragment {
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(PatataHomeWallpaperManager.getInstance().createDrawable(
-                getThemedColor(Theme.key_windowBackgroundGray), null, resourceProvider
+        root.setBackground(PatataHomeWallpaperManager.getInstance().createScreenAlignedDrawable(
+                root, getThemedColor(Theme.key_windowBackgroundGray), null, resourceProvider
         ));
 
         ScrollView scrollView = new ScrollView(context);
@@ -113,7 +118,9 @@ public class PatataDesignStyleActivity extends BaseFragment {
         LinearLayout bottomBar = new LinearLayout(context);
         bottomBar.setOrientation(LinearLayout.HORIZONTAL);
         bottomBar.setPadding(dp(16), dp(10), dp(16), dp(14));
-        bottomBar.setBackgroundColor(org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+        final boolean useGlassBottom = PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                || PatataConfig.getDesignStyle() != PatataConfig.DESIGN_SOLID;
+        bottomBar.setBackgroundColor(useGlassBottom
                 ? Color.TRANSPARENT
                 : getThemedColor(Theme.key_windowBackgroundWhite));
 

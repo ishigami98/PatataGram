@@ -155,7 +155,10 @@ public class ChatbotsActivity extends BaseFragment {
         });
         editTextContainer = new FrameLayout(context);
         editTextContainer.addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP, 21, 15, 21, 15));
-        editTextContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        final boolean patataGlass = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                || org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                        != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID;
+        editTextContainer.setBackgroundColor(patataGlass ? android.graphics.Color.TRANSPARENT : getThemedColor(Theme.key_windowBackgroundWhite));
         editTextDivider = new View(context);
         editTextDivider.setBackgroundColor(getThemedColor(Theme.key_divider));
         editTextContainer.addView(editTextDivider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1f / AndroidUtilities.density, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, (LocaleController.isRTL ? 0 : 21), 0, (LocaleController.isRTL ? 21 : 0), 0));
@@ -166,7 +169,7 @@ public class ChatbotsActivity extends BaseFragment {
                 super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(58), MeasureSpec.EXACTLY));
             }
         };
-        emptyView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        emptyView.setBackgroundColor(patataGlass ? android.graphics.Color.TRANSPARENT : getThemedColor(Theme.key_windowBackgroundWhite));
 
         emptyViewText = new TextView(context);
         emptyViewText.setText(getString(R.string.BusinessBotNotFound));

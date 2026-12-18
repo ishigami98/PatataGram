@@ -1409,7 +1409,17 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             actionBarAnimator.addUpdateListener(anm -> {
                 actionBarShownT = (float) anm.getAnimatedValue();
                 actionBar.setTitleColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), (int) (255 * actionBarShownT)));
-                actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite), (int) (255 * actionBarShownT)));
+                if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                        || org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                                != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                    if (!(actionBar.getBackground() != null && !(actionBar.getBackground() instanceof android.graphics.drawable.ColorDrawable))) {
+                        actionBar.setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance()
+                                .createScreenAlignedDrawable(actionBar, Theme.getColor(Theme.key_windowBackgroundGray), null, resourceProvider));
+                    }
+                    actionBar.setShadowAlpha(0);
+                } else {
+                    actionBar.setBackgroundColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_windowBackgroundWhite), (int) (255 * actionBarShownT)));
+                }
                 fragmentView.invalidate();
             });
             actionBarAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);

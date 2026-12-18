@@ -4542,6 +4542,20 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                     button.setUseWrapContent(true);
                     button.setRound();
                     button.setPadding(dp(28), 0, dp(28), 0);
+                    if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                            != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                        final org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable camBtnGlass =
+                                new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(button, resourcesProvider)
+                                        .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.TOOLBAR)
+                                        .setFrostedBlurMode(true)
+                                        .setShadowEnabled(false)
+                                        .setCornerRadius(dp(22))
+                                        .setSolidColorKey(Theme.key_dialogBackground);
+                        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.bindCrossWindowFrostedBackdrop(
+                                camBtnGlass, button, Theme.getColor(Theme.key_dialogBackground, resourcesProvider)
+                        );
+                        button.setBackground(camBtnGlass);
+                    }
                     SpannableStringBuilder ssb = new SpannableStringBuilder("c");
                     ssb.setSpan(new ColoredImageSpan(R.drawable.camera), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     ssb.append("  ").append(getString(R.string.GalleryAccessAllowAccessCamera));

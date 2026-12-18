@@ -2461,14 +2461,17 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private void adaptive_updateColor() {
         if (!adaptiveBackground) return;
         if ((org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
-                || org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass())
+                || org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                        != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID)
                 && adaptive_topColorKey == Theme.key_windowBackgroundGray) {
             if (shouldAddToContainer()) {
-                setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().createDrawable(
-                        Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider), null, resourcesProvider
+                setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().createScreenAlignedDrawable(
+                        this, Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider), null, resourcesProvider
                 ));
             } else {
-                setBackgroundColor(Color.TRANSPARENT);
+                setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().createScreenAlignedDrawable(
+                        this, Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider), null, resourcesProvider
+                ));
             }
             setShadowAlpha(0);
             invalidate();

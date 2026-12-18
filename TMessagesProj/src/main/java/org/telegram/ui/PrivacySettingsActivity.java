@@ -301,7 +301,8 @@ public class PrivacySettingsActivity extends BaseFragment implements Notificatio
 
         actionBar.setAddToContainer(false);
         actionBar.setOccupyStatusBar(true);
-        actionBar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        actionBar.setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance()
+                .createScreenAlignedDrawable(actionBar, Theme.getColor(Theme.key_windowBackgroundGray), null, resourceProvider));
         actionBar.setCastShadows(false);
 
         fragmentView = new FrameLayout(context) {

@@ -83,7 +83,17 @@ public class DataUsage2Activity extends BaseFragment {
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle(LocaleController.getString(R.string.NetworkUsage));
-        actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarActionModeDefault));
+        final boolean patataGlass = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                || org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                        != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID;
+        if (patataGlass) {
+            actionBar.setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance()
+                    .createScreenAlignedDrawable(actionBar, getThemedColor(Theme.key_windowBackgroundGray), null, resourceProvider));
+            actionBar.setShadowAlpha(0);
+            actionBar.setCastShadows(false);
+        } else {
+            actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarActionModeDefault));
+        }
         actionBar.setTitleColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         actionBar.setItemsColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), false);
         actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_listSelector), false);
@@ -112,13 +122,18 @@ public class DataUsage2Activity extends BaseFragment {
                 }
             }
         };
-        frameLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        if (patataGlass) {
+            frameLayout.setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance()
+                    .createScreenAlignedDrawable(frameLayout, getThemedColor(Theme.key_windowBackgroundGray), null, resourceProvider));
+        } else {
+            frameLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        }
 
         pager = new ViewPagerFixed(context);
         pager.setAdapter(pageAdapter = new PageAdapter());
 
         tabsView = pager.createTabsView(true, 8);
-        tabsView.setBackgroundColor(getThemedColor(Theme.key_actionBarActionModeDefault));
+        tabsView.setBackgroundColor(patataGlass ? android.graphics.Color.TRANSPARENT : getThemedColor(Theme.key_actionBarActionModeDefault));
         frameLayout.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP | Gravity.FILL_HORIZONTAL));
 
         frameLayout.addView(pager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 48, 0, 0));
@@ -620,17 +635,28 @@ public class DataUsage2Activity extends BaseFragment {
                         break;
                     case VIEW_TYPE_HEADER:
                         view = new HeaderCell(getContext());
-                        view.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                                == org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                            view.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        }
                         break;
                     case VIEW_TYPE_RESET_BUTTON:
                         TextCell textCell = new TextCell(getContext());
                         textCell.setTextColor(getThemedColor(Theme.key_text_RedRegular));
-                        textCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                                == org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                            textCell.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        }
                         view = textCell;
                         break;
                     case VIEW_TYPE_END:
                         view = new View(getContext()) {
-                            { setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite)); }
+                            {
+                                if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                                        == org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                                    setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                                }
+                            }
                             @Override
                             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(4), MeasureSpec.EXACTLY));
@@ -983,7 +1009,10 @@ public class DataUsage2Activity extends BaseFragment {
         public Cell(Context context) {
             super(context);
 
-            setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                    == org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            }
 
             imageView = new ImageView(context);
             imageView.setScaleType(ImageView.ScaleType.CENTER);

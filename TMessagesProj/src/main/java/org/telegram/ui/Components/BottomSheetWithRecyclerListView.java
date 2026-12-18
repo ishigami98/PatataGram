@@ -40,6 +40,7 @@ public abstract class BottomSheetWithRecyclerListView extends BottomSheet {
     }
 
     private final Drawable headerShadowDrawable;
+    private org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataSheetGlass;
     protected LinearLayoutManager layoutManager;
     protected RecyclerListView recyclerListView;
     public ActionBar actionBar;
@@ -485,7 +486,12 @@ public abstract class BottomSheetWithRecyclerListView extends BottomSheet {
                     return super.dispatchTouchEvent(ev);
                 }
             };
-            actionBar.setBackgroundColor(getThemedColor(Theme.key_dialogBackground));
+            actionBar.setBackgroundColor(
+                    org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                            != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID
+                            ? android.graphics.Color.TRANSPARENT
+                            : getThemedColor(Theme.key_dialogBackground)
+            );
             actionBar.setTitleColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), false);
             actionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -787,7 +793,28 @@ public abstract class BottomSheetWithRecyclerListView extends BottomSheet {
                     shadowDrawable.setBounds(-AndroidUtilities.dp(6), top, parent.getMeasuredWidth() + AndroidUtilities.dp(6), parent.getMeasuredHeight());
                 }
                 checkBackDrawableInsets();
-                shadowDrawable.draw(canvas);
+                if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                        != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                    if (patataSheetGlass == null) {
+                        patataSheetGlass = new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(parent, resourcesProvider)
+                                .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.BOTTOM_SHEET)
+                                .setFrostedBlurMode(true)
+                                .setShadowEnabled(false)
+                                .setCornerRadii(dp(16), dp(16), 0f, 0f)
+                                .setSolidColorKey(Theme.key_dialogBackground);
+                        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.bindCrossWindowFrostedBackdrop(
+                                patataSheetGlass, parent, getThemedColor(Theme.key_dialogBackground)
+                        );
+                    }
+                    final Rect sb = shadowDrawable.getBounds();
+                    final int glassTop = Math.max(0, sb.top + backgroundPaddingTop);
+                    final int glassLeft = Math.max(0, sb.left + backgroundPaddingLeft);
+                    final int glassRight = Math.min(parent.getMeasuredWidth(), sb.right - backgroundPaddingLeft);
+                    patataSheetGlass.setBounds(glassLeft, glassTop, glassRight, parent.getMeasuredHeight());
+                    patataSheetGlass.draw(canvas);
+                } else {
+                    shadowDrawable.draw(canvas);
+                }
 
                 if (showHandle && handleAlpha > 0) {
                     int w = dp(36);

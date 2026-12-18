@@ -316,12 +316,14 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
             shadowDrawable.getPadding(backgroundPaddings);
             if (progressStyle != ALERT_TYPE_SPINNER
-                    && org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()) {
+                    && org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                            != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
                 blurredBackground = false;
                 patataDialogGlass = new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(null, resourcesProvider);
                 patataDialogGlass.setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.DIALOG)
                         .setFrostedBlurMode(true)
-                        .setCornerRadius(dp(16))
+                        .setShadowEnabled(false)
+                        .setCornerRadius(dp(20))
                         .setSolidColorKey(Theme.key_dialogBackground);
             }
         }
@@ -612,19 +614,18 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         @Override
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
-            if (patataDialogGlass != null) {
-                patataDialogGlass.getBackdrop().setSourceView(null);
-            }
+            patataDialogBackdropBound = false;
+            org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.unbindCrossWindowFrostedBackdrop(patataDialogGlass);
         }
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
             if (drawBackground && !blurredBackground) {
                 if (patataDialogGlass != null) {
-                    patataDialogGlass.setHostView(this);
-                    if (patataDialogGlass.getBackdrop().getSourceView() == null) {
-                        patataDialogGlass.getBackdrop().setSourceView(
-                                org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.resolveSafeCrossWindowBackdropSource(this)
+                    if (!patataDialogBackdropBound) {
+                        patataDialogBackdropBound = true;
+                        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.bindCrossWindowFrostedBackdrop(
+                                patataDialogGlass, this, getThemedColor(Theme.key_dialogBackground)
                         );
                     }
                     patataDialogGlass.setBounds(
@@ -660,6 +661,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     }
 
     private org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataDialogGlass;
+    private boolean patataDialogBackdropBound;
 
     private boolean needStarsBalance;
     public AlertDialog setShowStarsBalance(boolean show) {
@@ -699,6 +701,12 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
                 Rect rect = new Rect();
                 shadowDrawable.getPadding(rect);
                 containerView.setPadding(rect.left, rect.top, rect.right, rect.bottom);
+                drawBackground = true;
+            } else if (patataDialogGlass != null) {
+                containerView.setBackground(null);
+                containerView.setPadding(backgroundPaddings.left, backgroundPaddings.top, backgroundPaddings.right, backgroundPaddings.bottom);
+                containerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(8), dp(20)));
+                containerView.setClipToOutline(true);
                 drawBackground = true;
             } else {
                 containerView.setBackground(null);

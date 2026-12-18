@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
+import android.os.Build;
+import android.text.Html;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -12,6 +14,7 @@ import android.text.style.ClickableSpan;
 import android.text.style.RelativeSizeSpan;
 import android.text.style.StyleSpan;
 import android.text.style.TypefaceSpan;
+import android.text.style.URLSpan;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -49,6 +52,10 @@ public final class PatataReleaseNotesParser {
     private static final Pattern MD_LINK_OR_BOLD_OR_CODE = Pattern.compile(
             "\\[([^\\]]+)\\]\\((https://[^\\s)]+)\\)|\\*\\*([^*]+)\\*\\*|`([^`]+)`|(https://[^\\s<>()]+)"
     );
+    private static final Pattern HTML_COMMENT_PATTERN = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
+    private static final Pattern HTML_IGNORED_BLOCKS = Pattern.compile("(?is)<(script|style|head)\\b[^>]*>.*?</\\1>");
+    private static final Pattern HTML_TAG_DETECT = Pattern.compile("(?i)<(html|body|h[1-6]|p|div|span|strong|b|em|i|code|pre|ul|ol|li|br|a|hr)\\b[^>]*>");
+    private static final Pattern HTML_EMPTY_TAGS = Pattern.compile("(?is)<(span|div|p|strong|b|em|i|code)[^>]*>\\s*</\\1>");
 
     private PatataReleaseNotesParser() {
     }
@@ -63,8 +70,13 @@ public final class PatataReleaseNotesParser {
         if (rawMarkdown == null || rawMarkdown.trim().isEmpty()) {
             return "";
         }
+        String cleaned = HTML_COMMENT_PATTERN.matcher(rawMarkdown).replaceAll("");
+        cleaned = HTML_IGNORED_BLOCKS.matcher(cleaned).replaceAll("");
+        if (HTML_TAG_DETECT.matcher(cleaned).find()) {
+            return parseHtmlNotes(context, cleaned, linkColor, codeBgColor);
+        }
         final SpannableStringBuilder out = new SpannableStringBuilder();
-        final String[] lines = rawMarkdown.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
+        final String[] lines = cleaned.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1);
         boolean inCodeBlock = false;
 
         for (int i = 0; i < lines.length; i++) {
@@ -111,6 +123,74 @@ public final class PatataReleaseNotesParser {
                 out.setSpan(new StyleSpan(Typeface.BOLD), lineStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 out.setSpan(new RelativeSizeSpan(headingScale), lineStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
+        }
+        return out;
+    }
+
+    @NonNull
+    private static CharSequence parseHtmlNotes(
+            @NonNull Context context,
+            @NonNull String html,
+            int linkColor,
+            int codeBgColor
+    ) {
+        String sanitized = html
+                .replaceAll("(?i)</?(html|body)[^>]*>", "")
+                .replaceAll("(?i)<img\\b[^>]*>", "")
+                .replaceAll("(?i)<li\\b[^>]*>", "<br>&#8226; ")
+                .replaceAll("(?i)</li>", "")
+                .replaceAll("(?i)</?(ul|ol)[^>]*>", "<br>");
+        for (int pass = 0; pass < 3; pass++) {
+            String next = HTML_EMPTY_TAGS.matcher(sanitized).replaceAll("");
+            if (next.equals(sanitized)) {
+                break;
+            }
+            sanitized = next;
+        }
+        Spanned parsed;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            parsed = Html.fromHtml(sanitized, Html.FROM_HTML_MODE_COMPACT);
+        } else {
+            //noinspection deprecation
+            parsed = Html.fromHtml(sanitized);
+        }
+        SpannableStringBuilder out = new SpannableStringBuilder(parsed);
+        URLSpan[] urlSpans = out.getSpans(0, out.length(), URLSpan.class);
+        if (urlSpans != null) {
+            for (URLSpan span : urlSpans) {
+                int start = out.getSpanStart(span);
+                int end = out.getSpanEnd(span);
+                int flags = out.getSpanFlags(span);
+                String url = span.getURL();
+                out.removeSpan(span);
+                if (start >= 0 && end > start && isSafeHttpsUrl(url)) {
+                    out.setSpan(new ClickableSpan() {
+                        @Override
+                        public void onClick(@NonNull View widget) {
+                            Browser.openUrl(context, url);
+                        }
+
+                        @Override
+                        public void updateDrawState(@NonNull TextPaint ds) {
+                            super.updateDrawState(ds);
+                            ds.setColor(linkColor);
+                            ds.setUnderlineText(false);
+                        }
+                    }, start, end, flags);
+                }
+            }
+        }
+        // Trim leading/trailing whitespace & excessive blank lines
+        int trimStart = 0;
+        while (trimStart < out.length() && Character.isWhitespace(out.charAt(trimStart))) {
+            trimStart++;
+        }
+        int trimEnd = out.length();
+        while (trimEnd > trimStart && Character.isWhitespace(out.charAt(trimEnd - 1))) {
+            trimEnd--;
+        }
+        if (trimStart > 0 || trimEnd < out.length()) {
+            out = new SpannableStringBuilder(out.subSequence(trimStart, trimEnd));
         }
         return out;
     }

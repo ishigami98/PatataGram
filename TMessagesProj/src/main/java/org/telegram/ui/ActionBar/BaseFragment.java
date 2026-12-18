@@ -545,6 +545,7 @@ public abstract class BaseFragment {
     @CallSuper
     public void onResume() {
         isPaused = false;
+        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.propagateGlobalWallpaperIfEligible(this, fragmentView);
         if (actionBar != null) {
             actionBar.onResume();
         }

@@ -257,6 +257,7 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
         listView.setSections();
+        listView.adapter.setApplyBackground(false);
         actionBar.setAdaptiveBackground(listView);
         listView.setFocusable(true);
         listView.setTag(7);

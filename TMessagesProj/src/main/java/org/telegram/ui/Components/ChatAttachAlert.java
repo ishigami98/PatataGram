@@ -1044,6 +1044,52 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
     private BlurredBackgroundDrawable emojiViewChildBg;
     private BlurredBackgroundDrawable captionContainerBg;
+    private org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataAttachPanelGlass;
+    private int patataAttachFallbackBg;
+    private boolean patataAttachGlassBound;
+
+    private void drawPatataAttachPanelGlass(Canvas canvas, View host, int top, int bottom, float rad, int viewAlpha, int fallbackBg) {
+        patataAttachFallbackBg = fallbackBg;
+        if (patataAttachPanelGlass == null) {
+            patataAttachPanelGlass = new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(host, resourcesProvider)
+                    .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.BOTTOM_SHEET)
+                    .setFrostedBlurMode(true)
+                    .setShadowEnabled(false)
+                    .setSolidColorKey(Theme.key_dialogBackground);
+            host.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {
+                    if (!patataAttachGlassBound && patataAttachPanelGlass != null) {
+                        patataAttachGlassBound = true;
+                        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.bindCrossWindowFrostedBackdrop(
+                                patataAttachPanelGlass, v, () -> patataAttachFallbackBg
+                        );
+                    }
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    patataAttachGlassBound = false;
+                    org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.unbindCrossWindowFrostedBackdrop(patataAttachPanelGlass);
+                }
+            });
+        }
+        if (!patataAttachGlassBound) {
+            patataAttachGlassBound = true;
+            org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.bindCrossWindowFrostedBackdrop(
+                    patataAttachPanelGlass, host, () -> patataAttachFallbackBg
+            );
+        }
+        final int panelTop = Math.max(0, top + backgroundPaddingTop);
+        final int panelLeft = Math.max(0, backgroundPaddingLeft);
+        final int panelRight = Math.min(host.getMeasuredWidth(), host.getMeasuredWidth() - backgroundPaddingLeft);
+        final int panelBottom = Math.max(panelTop, Math.min(bottom, host.getMeasuredHeight()));
+        final float r = dp(18) * rad;
+        patataAttachPanelGlass.setCornerRadii(r, r, 0f, 0f);
+        patataAttachPanelGlass.setAlpha(viewAlpha);
+        patataAttachPanelGlass.setBounds(panelLeft, panelTop, panelRight, panelBottom);
+        patataAttachPanelGlass.draw(canvas);
+    }
     private FrameLayout captionContainer;
     private FrameLayout frameLayout2;
     public EditTextEmoji commentTextView;
@@ -1889,7 +1935,12 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                         getActionBarDrawableColor();
                     shadowDrawable.setAlpha(viewAlpha);
                     shadowDrawable.setBounds(0, top, getMeasuredWidth(), getMeasuredHeight() + dp(45) + backgroundPaddingTop);
-                    shadowDrawable.draw(canvas);
+                    if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                            != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                        drawPatataAttachPanelGlass(canvas, this, top, getMeasuredHeight() + dp(45) + backgroundPaddingTop, rad, viewAlpha, backgroundColor);
+                    } else {
+                        shadowDrawable.draw(canvas);
+                    }
                     if (actionBarType == 2) {
                         Theme.dialogs_onlineCirclePaint.setColor(backgroundColor);
                         Theme.dialogs_onlineCirclePaint.setAlpha(viewAlpha);
@@ -2008,7 +2059,12 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                     if (drawBackground) {
                         shadowDrawable.setAlpha(viewAlpha);
                         shadowDrawable.setBounds(0, top, getMeasuredWidth(), height);
-                        shadowDrawable.draw(canvas);
+                        if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                                != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                            drawPatataAttachPanelGlass(canvas, this, top, height, rad, viewAlpha, backgroundColor);
+                        } else {
+                            shadowDrawable.draw(canvas);
+                        }
                         if (actionBarType == 2) {
                             Theme.dialogs_onlineCirclePaint.setColor(backgroundColor);
                             Theme.dialogs_onlineCirclePaint.setAlpha(viewAlpha);

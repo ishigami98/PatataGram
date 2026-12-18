@@ -287,7 +287,8 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         return !dialog
                 && listView != null
                 && listView.hasSections()
-                && org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass();
+                && org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                        != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID;
     }
 
     public void drawWhiteSections(Canvas canvas, RecyclerListView listView) {

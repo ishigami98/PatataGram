@@ -700,12 +700,23 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (!animated) {
             actionBar.getTitlesContainer().setAlpha(visible ? 1.0f : 0.0f);
             actionBarBackground.setAlpha(visible ? 1.0f : 0.0f);
+            actionBar.setBackground(visible
+                    ? org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance()
+                            .createScreenAlignedDrawable(actionBar, Theme.getColor(Theme.key_windowBackgroundGray, resourceProvider), Theme.key_windowBackgroundGray, null, resourceProvider)
+                    : null);
         } else {
+            if (visible && actionBar.getBackground() == null) {
+                actionBar.setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance()
+                        .createScreenAlignedDrawable(actionBar, Theme.getColor(Theme.key_windowBackgroundGray, resourceProvider), Theme.key_windowBackgroundGray, null, resourceProvider));
+            }
             actionBarVisibleAnimator = ValueAnimator.ofFloat(actionBar.getTitlesContainer().getAlpha(), visible ? 1.0f : 0.0f);
             actionBarVisibleAnimator.addUpdateListener(a -> {
                 final float t = (float) a.getAnimatedValue();
                 actionBar.getTitlesContainer().setAlpha(t);
                 actionBarBackground.setAlpha(t);
+                if (!visible && t <= 0.02f && actionBar.getBackground() != null) {
+                    actionBar.setBackground(null);
+                }
             });
             actionBarVisibleAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
             actionBarVisibleAnimator.setDuration(420);

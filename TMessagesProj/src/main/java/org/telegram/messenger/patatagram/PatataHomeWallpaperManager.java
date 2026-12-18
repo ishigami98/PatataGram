@@ -598,4 +598,93 @@ public final class PatataHomeWallpaperManager {
             }
         };
     }
+
+    /**
+     * Crea un Drawable que dibuja el wallpaper global alineado a las coordenadas verticales
+     * de la ventana raíz, garantizando continuidad exacta entre ActionBar y fragmentView
+     * sin desfases, repeticiones ni deformaciones.
+     */
+    @NonNull
+    public Drawable createScreenAlignedDrawable(
+            @NonNull final android.view.View hostView,
+            final int fallbackBgColor,
+            @Nullable final PatataWallpaperMotionHelper motionHelper,
+            @Nullable final org.telegram.ui.ActionBar.Theme.ResourcesProvider resourcesProvider
+    ) {
+        return createScreenAlignedDrawable(hostView, fallbackBgColor, -1, motionHelper, resourcesProvider);
+    }
+
+    @NonNull
+    public Drawable createScreenAlignedDrawable(
+            @NonNull final android.view.View hostView,
+            final int fallbackBgColor,
+            final int fallbackColorKey,
+            @Nullable final PatataWallpaperMotionHelper motionHelper,
+            @Nullable final org.telegram.ui.ActionBar.Theme.ResourcesProvider resourcesProvider
+    ) {
+        final int[] hostLoc = new int[2];
+        final int[] rootLoc = new int[2];
+        return new Drawable() {
+            @Override
+            public void draw(@NonNull Canvas canvas) {
+                final Rect bounds = getBounds();
+                final int width = bounds.width();
+                final int height = bounds.height();
+                if (width <= 0 || height <= 0) {
+                    return;
+                }
+                final int resolvedBg;
+                if (fallbackColorKey >= 0) {
+                    final int keyed = resourcesProvider != null
+                            ? org.telegram.ui.ActionBar.Theme.getColor(fallbackColorKey, resourcesProvider)
+                            : org.telegram.ui.ActionBar.Theme.getColor(fallbackColorKey);
+                    resolvedBg = keyed != 0 ? keyed : fallbackBgColor;
+                } else if (fallbackBgColor != 0) {
+                    resolvedBg = fallbackBgColor;
+                } else {
+                    resolvedBg = resourcesProvider != null
+                            ? org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundGray, resourcesProvider)
+                            : org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_windowBackgroundGray);
+                }
+                final android.view.View root = hostView.getRootView();
+                final int refW = (root != null && root.getWidth() > 0) ? Math.max(width, root.getWidth()) : Math.max(width, AndroidUtilities.displaySize.x);
+                final int refH = (root != null && root.getHeight() > 0) ? Math.max(height, root.getHeight()) : Math.max(height, AndroidUtilities.displaySize.y);
+                int offsetY = 0;
+                if (hostView.isAttachedToWindow()) {
+                    hostView.getLocationOnScreen(hostLoc);
+                    if (root != null) {
+                        root.getLocationOnScreen(rootLoc);
+                        offsetY = hostLoc[1] - rootLoc[1];
+                    } else {
+                        offsetY = hostLoc[1];
+                    }
+                }
+                final int save = canvas.save();
+                canvas.clipRect(bounds);
+                canvas.translate(bounds.left, bounds.top - offsetY);
+                drawWallpaper(
+                        canvas,
+                        refW,
+                        refH,
+                        resolvedBg,
+                        motionHelper != null ? motionHelper.getOffsetX() : 0f,
+                        motionHelper != null ? motionHelper.getOffsetY() : 0f
+                );
+                canvas.restoreToCount(save);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+            }
+
+            @Override
+            public void setColorFilter(@Nullable android.graphics.ColorFilter colorFilter) {
+            }
+
+            @Override
+            public int getOpacity() {
+                return PixelFormat.OPAQUE;
+            }
+        };
+    }
 }

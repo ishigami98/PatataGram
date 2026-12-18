@@ -18,8 +18,8 @@ public final class PatataConfig {
     private static final String KEY_DELETED_DB_MIGRATED = "patata_deleted_db_migrated_v1";
 
     public static final String PROJECT_NAME = "PatataGram";
-    public static final String PATATA_VERSION_NAME = "1.2.3";
-    public static final int PATATA_VERSION_CODE = 5;
+    public static final String PATATA_VERSION_NAME = "1.2.4";
+    public static final int PATATA_VERSION_CODE = 6;
     public static final String CREATOR_NAME = "Ishigami";
     public static final String CREATOR_USERNAME = "ishigami98";
     public static final String VISUAL_IDENTITY_NAME = "Twilight & Cotton Candy";

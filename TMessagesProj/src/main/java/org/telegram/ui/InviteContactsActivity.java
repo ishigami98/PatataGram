@@ -569,7 +569,13 @@ public class InviteContactsActivity extends BaseFragment implements Notification
             finishFragment();
         });
 
-        actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
+            actionBar.setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance()
+                    .createScreenAlignedDrawable(actionBar, getThemedColor(Theme.key_windowBackgroundGray), Theme.key_windowBackgroundGray, null, resourceProvider));
+            actionBar.setCastShadows(false);
+        } else {
+            actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        }
         iBlur3Capture = new ViewGroupPartRenderer(listView, contentView, listView::drawChild);
         listView.addEdgeEffectListener(() -> listView.postOnAnimation(() -> {
             blur3_InvalidateBlur();
@@ -741,14 +747,70 @@ public class InviteContactsActivity extends BaseFragment implements Notification
             gradient = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { Theme.multAlpha(bg, 1), Theme.multAlpha(bg, 0) });
         }
 
+        private org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataSearchGlass;
+
         @Override
         protected void dispatchDraw(@NonNull Canvas canvas) {
-            paint.setShadowLayer(dpf2(2), 0, dpf2(0.33f), 0x11000000);
-            paint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
-
+            final boolean patataGlass = org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                    != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID;
             AndroidUtilities.rectTmp.set(dp(12), dp(3), getWidth() - dp(12), dp(3) + animatorSelectorContainerHeight.getFactor() + dp(3));
             path.rewind();
             path.addRoundRect(AndroidUtilities.rectTmp, dp(20), dp(20), Path.Direction.CW);
+
+            if (patataGlass) {
+                if (patataSearchGlass == null) {
+                    patataSearchGlass = new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(this, resourceProvider)
+                            .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.SETTINGS_PANEL)
+                            .setFrostedBlurMode(true)
+                            .setShadowEnabled(false)
+                            .setCornerRadius(dp(20))
+                            .setSolidColorKey(Theme.key_windowBackgroundWhite);
+                    final int fallbackBg = getThemedColor(Theme.key_windowBackgroundGray);
+                    patataSearchGlass.getBackdrop().setFallbackColor(fallbackBg);
+                    final int[] vLoc = new int[2];
+                    final int[] rLoc = new int[2];
+                    patataSearchGlass.getBackdrop().setPrimaryRecorder((rc, w, h) -> {
+                        final org.telegram.messenger.patatagram.PatataHomeWallpaperManager wm =
+                                org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance();
+                        if (wm.isWallpaperActive()) {
+                            final android.view.View root = getRootView();
+                            final int refW = (root != null && root.getWidth() > 0) ? Math.max(w, root.getWidth()) : Math.max(w, AndroidUtilities.displaySize.x);
+                            final int refH = (root != null && root.getHeight() > 0) ? Math.max(h, root.getHeight()) : Math.max(h, AndroidUtilities.displaySize.y);
+                            int offY = 0;
+                            if (isAttachedToWindow()) {
+                                getLocationOnScreen(vLoc);
+                                if (root != null) {
+                                    root.getLocationOnScreen(rLoc);
+                                    offY = vLoc[1] - rLoc[1];
+                                } else {
+                                    offY = vLoc[1];
+                                }
+                            }
+                            rc.save();
+                            rc.translate(-dp(12), -(offY + dp(3)));
+                            wm.drawWallpaper(rc, refW, refH, fallbackBg, 0f, 0f);
+                            rc.restore();
+                        } else {
+                            rc.drawColor(fallbackBg);
+                        }
+                    });
+                }
+                patataSearchGlass.setBounds(
+                        (int) AndroidUtilities.rectTmp.left,
+                        (int) AndroidUtilities.rectTmp.top,
+                        (int) AndroidUtilities.rectTmp.right,
+                        (int) AndroidUtilities.rectTmp.bottom
+                );
+                canvas.save();
+                patataSearchGlass.draw(canvas);
+                canvas.clipPath(path);
+                super.dispatchDraw(canvas);
+                canvas.restore();
+                return;
+            }
+
+            paint.setShadowLayer(dpf2(2), 0, dpf2(0.33f), 0x11000000);
+            paint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
 
             if (gradient != null) {
                 gradient.setBounds(0, 0, getWidth(), Math.min(getHeight(), (int) animatorSelectorContainerHeight.getFactor() + dp(24)));

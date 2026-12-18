@@ -737,9 +737,22 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 super.dispatchDraw(canvas);
                 final int searchH = dp(DialogsActivity.SEARCH_FIELD_HEIGHT) + (int) (animatorSelectorContainerHeight.getFactor());
+                final int totalH = actionBar.getMeasuredHeight() + searchH;
+                final org.telegram.messenger.patatagram.PatataHomeWallpaperManager wm =
+                        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance();
+                if (wm.isWallpaperActive()) {
+                    final android.view.View root = getRootView();
+                    final int refW = (root != null && root.getWidth() > 0) ? Math.max(getMeasuredWidth(), root.getWidth()) : Math.max(getMeasuredWidth(), AndroidUtilities.displaySize.x);
+                    final int refH = (root != null && root.getHeight() > 0) ? Math.max(totalH, root.getHeight()) : Math.max(totalH, AndroidUtilities.displaySize.y);
+                    canvas.save();
+                    canvas.clipRect(0, 0, getMeasuredWidth(), totalH);
+                    wm.drawWallpaper(canvas, refW, refH, getThemedColor(Theme.key_actionBarDefault), 0f, 0f);
+                    canvas.restore();
+                    return;
+                }
 
                 paint.setColor(getThemedColor(Theme.key_actionBarDefault));
-                rectTmp.set(0, 0, getMeasuredWidth(), actionBar.getMeasuredHeight() + searchH);
+                rectTmp.set(0, 0, getMeasuredWidth(), totalH);
                 drawBlurRect(canvas, rectTmp, paint);
             }
         };

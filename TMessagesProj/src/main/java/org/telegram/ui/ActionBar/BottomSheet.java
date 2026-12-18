@@ -819,7 +819,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            if (containerView != null && internalPaddingBottom > 0) {
+            final boolean patataFrostedSheet = org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                    != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID
+                    && containerView != null
+                    && containerView.getBackground() instanceof android.graphics.drawable.InsetDrawable;
+            if (!patataFrostedSheet && containerView != null && internalPaddingBottom > 0) {
                 internalBackgroundPaint.setColor(internalBackgroundColor);
                 canvas.drawRect(0,
                     getMeasuredHeight() - internalPaddingBottom + containerView.getTranslationY() - 1,
@@ -837,7 +841,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             } else {
                 backgroundPaint.setColor(0xff000000);
             }
-            if (drawDoubleNavigationBar && !shouldOverlayCameraViewOverNavBar()) {
+            if (!patataFrostedSheet && drawDoubleNavigationBar && !shouldOverlayCameraViewOverNavBar()) {
                 drawNavigationBar(canvas, 1f);
             }
             if (backgroundPaint.getAlpha() < 255 && drawNavigationBar) {
@@ -855,7 +859,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                 super.dispatchDraw(canvas);
             }
 
-            if (!doNotOverlayNavigationBar) {
+            if (!patataFrostedSheet && !doNotOverlayNavigationBar) {
                 if (!shouldOverlayCameraViewOverNavBar()) {
                     drawNavigationBar(canvas, (drawDoubleNavigationBar ? 0.7f * navigationBarAlpha : 1f));
                 }
@@ -870,7 +874,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     backgroundPaint.setColor(behindKeyboardColorKey >= 0 ? getThemedColor(behindKeyboardColorKey) : behindKeyboardColor);
                     canvas.drawRect(containerView.getLeft() + backgroundPaddingLeft, containerView.getY() + containerView.getMeasuredHeight(), containerView.getRight() - backgroundPaddingLeft, getMeasuredHeight(), backgroundPaint);
                 }
-            } else {
+            } else if (!patataFrostedSheet) {
                 if ((getMeasuredHeight() - containerView.getY() - containerView.getMeasuredHeight()) > dp(48)) {
                     backgroundPaint.setColor(behindKeyboardColorKey >= 0 ? getThemedColor(behindKeyboardColorKey) : behindKeyboardColor);
                     canvas.drawRect(containerView.getLeft() + backgroundPaddingLeft, containerView.getY() + containerView.getMeasuredHeight(), containerView.getRight() - backgroundPaddingLeft, getMeasuredHeight(), backgroundPaint);
@@ -1383,45 +1387,63 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
                     if (topBulletinContainer != null) {
                         topBulletinContainer.setTranslationY(-(container.getHeight() - containerView.getY()) + backgroundPaddingTop);
                     }
+                    if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                            != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                        invalidate();
+                    }
                     onContainerTranslationYChanged(translationY);
                 }
             };
             containerView.setBackgroundDrawable(shadowDrawable);
             containerView.setPadding(backgroundPaddingLeft, (applyTopPadding ? dp(8) : 0) + backgroundPaddingTop - 1, backgroundPaddingLeft, (applyBottomPadding ? dp(8) : 0));
         }
-        if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+        if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                        != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID
                 && containerView != null
-                && (containerView.getBackground() == shadowDrawable || containerView.getBackground() == null)) {
+                && containerView.getBackground() == shadowDrawable) {
             final org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataSheetGlass =
                     new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(containerView, resourcesProvider)
                             .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.BOTTOM_SHEET)
                             .setFrostedBlurMode(true)
+                            .setShadowEnabled(false)
                             .setCornerRadii(dp(16), dp(16), 0f, 0f)
                             .setSolidColorKey(Theme.key_dialogBackground);
+            final int fallbackBg = getThemedColor(Theme.key_dialogBackground);
+            org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.bindCrossWindowFrostedBackdrop(
+                    patataSheetGlass, containerView, fallbackBg
+            );
             containerView.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(
                     patataSheetGlass, backgroundPaddingLeft, backgroundPaddingTop, backgroundPaddingLeft, 0
             ));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                containerView.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                    @Override
+                    public void getOutline(View view, android.graphics.Outline outline) {
+                        final int r = dp(16);
+                        outline.setRoundRect(
+                                backgroundPaddingLeft,
+                                backgroundPaddingTop,
+                                Math.max(backgroundPaddingLeft, view.getWidth() - backgroundPaddingLeft),
+                                view.getHeight() + r,
+                                r
+                        );
+                    }
+                });
+                containerView.setClipToOutline(true);
+            }
             containerView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override
                 public void onViewAttachedToWindow(@NonNull View v) {
-                    patataSheetGlass.setHostView(v);
-                    if (patataSheetGlass.getBackdrop().getSourceView() == null) {
-                        patataSheetGlass.getBackdrop().setSourceView(
-                                org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.resolveSafeCrossWindowBackdropSource(v)
-                        );
-                    }
+                    org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.bindCrossWindowFrostedBackdrop(
+                            patataSheetGlass, v, getThemedColor(Theme.key_dialogBackground)
+                    );
                 }
 
                 @Override
                 public void onViewDetachedFromWindow(@NonNull View v) {
-                    patataSheetGlass.getBackdrop().setSourceView(null);
+                    org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.unbindCrossWindowFrostedBackdrop(patataSheetGlass);
                 }
             });
-            if (containerView.isAttachedToWindow()) {
-                patataSheetGlass.getBackdrop().setSourceView(
-                        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.resolveSafeCrossWindowBackdropSource(containerView)
-                );
-            }
         }
         containerView.setVisibility(View.INVISIBLE);
         container.addView(containerView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));

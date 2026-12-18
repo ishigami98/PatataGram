@@ -1180,6 +1180,13 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		actionBar.getAdditionalSubTitleOverlayContainer().setTranslationY(-dp(2));
 		actionBar.getTitlesContainer().setTranslationX(dp(4));
 		actionBar.setAddToContainer(false);
+		if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+				|| org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+						!= org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+			actionBar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+			actionBar.setBackground(null);
+			actionBar.setCastShadows(false);
+		}
 		return actionBar;
 	}
 

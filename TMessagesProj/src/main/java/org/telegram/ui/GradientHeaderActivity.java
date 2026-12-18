@@ -185,7 +185,7 @@ public abstract class GradientHeaderActivity extends BaseFragment {
                 if (view.getParent() != listView) return false;
                 final RecyclerView.ViewHolder viewHolder = listView.getChildViewHolder(view);
                 return !UniversalAdapter.isShadow(viewHolder.getItemViewType());
-            }, dp(12), dp(16), listView::drawBackgroundRect, true);
+            }, dp(12), dp(16), listView::drawPatataSectionOrBackgroundRect, true);
         } else {
             listView.setSections(true);
         }
@@ -434,7 +434,11 @@ public abstract class GradientHeaderActivity extends BaseFragment {
             }
 
             gradientTools.gradientMatrix(0, 0, getMeasuredWidth(), getMeasuredHeight(), -getMeasuredWidth() * 0.1f * progress, 0);
-            if (whiteBackground) {
+            final org.telegram.messenger.patatagram.PatataHomeWallpaperManager patataWp =
+                    org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance();
+            if (patataWp.isWallpaperActive()) {
+                patataWp.drawWallpaper(canvas, getMeasuredWidth(), getMeasuredHeight(), getThemedColor(Theme.key_windowBackgroundGray), 0f, 0f);
+            } else if (whiteBackground) {
                 backgroundGradientPaint.setColor(getThemedColor(Theme.key_windowBackgroundGray));
                 canvas.drawRect(0, 0, getMeasuredWidth(), getMeasuredHeight(), backgroundGradientPaint);
             } else {

@@ -1811,6 +1811,7 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
 
             tierListView = new RecyclerListView(context) {
                 Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataTierGlass;
 
                 {
                     paint.setColor(Theme.getColor(Theme.key_dialogBackground));
@@ -1822,7 +1823,50 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
                     path.rewind();
                     AndroidUtilities.rectTmp.set(0, 0, getWidth(), getHeight());
                     path.addRoundRect(AndroidUtilities.rectTmp, dp(16), dp(16), Path.Direction.CW);
-                    c.drawPath(path, paint);
+                    if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle()
+                            != org.telegram.messenger.patatagram.PatataConfig.DESIGN_SOLID) {
+                        if (patataTierGlass == null) {
+                            patataTierGlass = new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(this, resourceProvider)
+                                    .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.SETTINGS_PANEL)
+                                    .setFrostedBlurMode(true)
+                                    .setShadowEnabled(false)
+                                    .setCornerRadius(dp(16))
+                                    .setSolidColorKey(Theme.key_dialogBackground);
+                            final int fallbackBg = Theme.getColor(Theme.key_dialogBackground);
+                            patataTierGlass.getBackdrop().setFallbackColor(fallbackBg);
+                            final int[] viewLoc = new int[2];
+                            final int[] rootLoc = new int[2];
+                            patataTierGlass.getBackdrop().setPrimaryRecorder((rc, w, h) -> {
+                                final org.telegram.messenger.patatagram.PatataHomeWallpaperManager wm =
+                                        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance();
+                                if (wm.isWallpaperActive()) {
+                                    final android.view.View root = getRootView();
+                                    final int refW = (root != null && root.getWidth() > 0) ? Math.max(w, root.getWidth()) : Math.max(w, AndroidUtilities.displaySize.x);
+                                    final int refH = (root != null && root.getHeight() > 0) ? Math.max(h, root.getHeight()) : Math.max(h, AndroidUtilities.displaySize.y);
+                                    int offsetY = 0;
+                                    if (isAttachedToWindow()) {
+                                        getLocationOnScreen(viewLoc);
+                                        if (root != null) {
+                                            root.getLocationOnScreen(rootLoc);
+                                            offsetY = viewLoc[1] - rootLoc[1];
+                                        } else {
+                                            offsetY = viewLoc[1];
+                                        }
+                                    }
+                                    rc.save();
+                                    rc.translate(0, -offsetY);
+                                    wm.drawWallpaper(rc, refW, refH, fallbackBg, 0f, 0f);
+                                    rc.restore();
+                                } else {
+                                    rc.drawColor(fallbackBg);
+                                }
+                            });
+                        }
+                        patataTierGlass.setBounds(0, 0, getWidth(), getHeight());
+                        patataTierGlass.draw(c);
+                    } else {
+                        c.drawPath(path, paint);
+                    }
                     c.save();
                     c.clipPath(path);
                     super.dispatchDraw(c);

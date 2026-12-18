@@ -1359,6 +1359,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             }
             currentActionBar.clearStaleTitleAnimation();
         }
+        ensureOnlyTopActionBarVisible();
     }
 
     private void prepareForMoving() {
@@ -1396,6 +1397,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 lastFragment.actionBar.setOccupyStatusBar(false);
             }
             containerViewBack.addView(lastFragment.actionBar);
+        }
+        if (lastFragment.actionBar != null && !inActionMode) {
+            lastFragment.actionBar.setVisibility(VISIBLE);
         }
         lastFragment.setTitleOverlayTextIfActionBarAttached(titleOverlayText, titleOverlayTextId, overlayAction);
         lastFragment.attachSheets(containerViewBack);
@@ -2076,8 +2080,16 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
         currentActionBar = fragment.actionBar;
         if (!fragment.hasOwnBackground && fragmentView.getBackground() == null) {
-            fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                    && !(fragment instanceof org.telegram.ui.ChatActivity)
+                    && !(fragment instanceof org.telegram.ui.DialogsActivity)) {
+                fragmentView.setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance()
+                        .createScreenAlignedDrawable(fragmentView, Theme.getColor(Theme.key_windowBackgroundWhite), Theme.key_windowBackgroundWhite, null, fragment.getResourceProvider()));
+            } else {
+                fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            }
         }
+        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.propagateGlobalWallpaperIfEligible(fragment, fragmentView);
 
         LayoutContainer temp = containerView;
         containerView = containerViewBack;
@@ -2473,10 +2485,24 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             }
             currentActionBar.clearStaleTitleAnimation();
         }
+        ensureOnlyTopActionBarVisible();
         if (sheetContainer != null) {
             bringChildToFront(sheetContainer);
         }
         onFragmentStackChanged("closeLastFragmentInternalRemoveOld");
+    }
+
+    private void ensureOnlyTopActionBarVisible() {
+        if (fragmentsStack == null || fragmentsStack.isEmpty()) {
+            return;
+        }
+        final int topIndex = fragmentsStack.size() - 1;
+        for (int i = 0; i < topIndex; i++) {
+            final BaseFragment bgFrag = fragmentsStack.get(i);
+            if (bgFrag != null && bgFrag.actionBar != null && bgFrag.actionBar != currentActionBar) {
+                bgFrag.actionBar.setVisibility(INVISIBLE);
+            }
+        }
     }
 
     @Override
@@ -2633,8 +2659,18 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 presentingFragmentDescriptions = previousFragment.getThemeDescriptions();
             }
             currentActionBar = previousFragment.actionBar;
+            if (currentActionBar != null && !inActionMode) {
+                currentActionBar.setVisibility(VISIBLE);
+            }
             if (!previousFragment.hasOwnBackground && fragmentView.getBackground() == null) {
-                fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                        && !(previousFragment instanceof org.telegram.ui.ChatActivity)
+                        && !(previousFragment instanceof org.telegram.ui.DialogsActivity)) {
+                    fragmentView.setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance()
+                            .createScreenAlignedDrawable(fragmentView, Theme.getColor(Theme.key_windowBackgroundWhite), Theme.key_windowBackgroundWhite, null, previousFragment.getResourceProvider()));
+                } else {
+                    fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                }
             }
 
             if (needAnimation) {
@@ -2804,6 +2840,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         previousFragment.onResume();
         previousFragment.onBecomeFullyVisible();
         currentActionBar = previousFragment.actionBar;
+        if (currentActionBar != null && !inActionMode) {
+            currentActionBar.setVisibility(VISIBLE);
+            currentActionBar.clearStaleTitleAnimation();
+        }
+        ensureOnlyTopActionBarVisible();
         if (!previousFragment.hasOwnBackground && fragmentView.getBackground() == null) {
             fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         }

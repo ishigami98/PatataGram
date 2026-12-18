@@ -1002,6 +1002,8 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             super.createView(context);
 
             listView.setSections();
+            listView.adapter.setApplyBackground(false);
+            applyPatataGlassSections();
             actionBar.setAdaptiveBackground(listView);
 
             return fragmentView;
