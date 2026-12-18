@@ -221,6 +221,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         glassDrawable = factory.create(this)
             .setColorProvider(colorProvider)
+            .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.NAVIGATION)
             .setPadding(dp(6));
         if (isForum) {
             glassDrawable.setRadius(dp(18.33f), dp(23), dp(23), dp(18.33f));
@@ -231,11 +232,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         glassDrawableBack = factory.create(this)
             .setColorProvider(colorProvider)
+            .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.NAVIGATION)
             .setRadius(dp(23))
             .setPadding(dp(6));
 
         glassDrawableMenu = factory.create(this)
             .setColorProvider(colorProvider)
+            .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.NAVIGATION)
             .setRadius(dp(23))
             .setPadding(dp(6));
 
@@ -2457,6 +2460,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
     private void adaptive_updateColor() {
         if (!adaptiveBackground) return;
+        if ((org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                || org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass())
+                && adaptive_topColorKey == Theme.key_windowBackgroundGray) {
+            if (shouldAddToContainer()) {
+                setBackground(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().createDrawable(
+                        Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider), null, resourcesProvider
+                ));
+            } else {
+                setBackgroundColor(Color.TRANSPARENT);
+            }
+            setShadowAlpha(0);
+            invalidate();
+            return;
+        }
         if (adaptiveBackgroundHideTitle) {
             if (titlesContainer != null) {
                 titlesContainer.setAlpha(1.0f - onTopAnimated);
@@ -2481,5 +2498,21 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (blurredBackground) {
             invalidate();
         }
+    }
+
+    public void clearStaleTitleAnimation() {
+        if (titleTextView[1] != null && !titleAnimationRunning && !overlayTitleAnimationInProgress) {
+            titleTextView[1].animate().cancel();
+            if (titleTextView[1].getParent() instanceof ViewGroup) {
+                ((ViewGroup) titleTextView[1].getParent()).removeView(titleTextView[1]);
+            }
+            titleTextView[1] = null;
+        }
+        if (titleTextView[0] != null) {
+            titleTextView[0].setAlpha(1f);
+            titleTextView[0].setTranslationY(0f);
+            titleTextView[0].setVisibility(VISIBLE);
+        }
+        invalidate();
     }
 }

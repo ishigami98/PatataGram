@@ -10,6 +10,7 @@ import android.os.Build;
 
 import androidx.annotation.RequiresApi;
 
+import org.telegram.messenger.patatagram.glass.PatataGlassConfig;
 import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.RenderNodeWithHash;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
@@ -114,6 +115,15 @@ public class BlurredBackgroundSourceRenderNode implements BlurredBackgroundSourc
 
     @Override
     public void draw(Canvas canvas, float left, float top, float right, float bottom) {
+        if (!PatataGlassConfig.isCaptureAndBlurEnabled()) {
+            if (fallbackSource != null) {
+                fallbackSource.draw(canvas, left, top, right, bottom);
+            } else if (underSource != null) {
+                underSource.draw(canvas, left, top, right, bottom);
+            }
+            return;
+        }
+
         if (!canvas.isHardwareAccelerated()) {
             if (fallbackSource != null) {
                 fallbackSource.draw(canvas, left, top, right, bottom);

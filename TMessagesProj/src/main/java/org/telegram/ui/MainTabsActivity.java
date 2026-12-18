@@ -78,17 +78,22 @@ import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundPro
 import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceColor;
 import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import org.telegram.ui.Components.glass.GlassTabView;
+import org.telegram.ui.Components.liquidglass.LiquidGlassBar;
 import org.telegram.ui.Stories.recorder.HintView2;
 import org.telegram.ui.Wallet.WalletActivity;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
-public class MainTabsActivity extends ViewPagerActivity implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
+public class MainTabsActivity extends ViewPagerActivity implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target, org.telegram.messenger.patatagram.PatataConfig.DesignStyleListener {
 
     public static final int TABS_COUNT = 4;
     private static final int POSITION_CHATS = 0;
@@ -118,6 +123,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private FrameLayout tabsViewWrapper;
     private MainTabsLayout tabsView;
     private BlurredBackgroundDrawable tabsViewBackground;
+    private LiquidGlassBar liquidGlassBar;
     private View fadeView;
 
     public MainTabsActivity() {
@@ -308,6 +314,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsView = new MainTabsLayout(context, resourceProvider);
         tabsView.setClipChildren(false);
+        tabsView.setClipToPadding(false);
         tabsView.setPadding(dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4), dp(DialogsActivity.MAIN_TABS_MARGIN + 4));
         tabsView.setMaxWidth(dp(328 + DialogsActivity.MAIN_TABS_MARGIN * 2));
 
@@ -317,15 +324,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
         tabs[INDEX_CALLS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CALLS, R.string.MainTabsCalls);
         tabs[INDEX_PROFILE] = GlassTabView.createAvatar(context, resourceProvider, currentAccount, R.string.MainTabsProfile);
-        tabs[INDEX_CHATS].setOnLongClickListener(this::openFoldersSelector);
-        tabs[INDEX_CONTACTS].setOnLongClickListener(this::openContactsSelector);
-        tabs[INDEX_CALLS].setOnLongClickListener(this::openCallsSelector);
+        for (GlassTabView tab : tabs) {
+            tab.setOnLongClickListener(null);
+            tab.setLongClickable(false);
+        }
         tabs[INDEX_PROFILE].setOnLongClickListener(this::openAccountSelector);
-
-        tabsView.addTabToIgnoreClick(tabs[INDEX_CHATS]);
-        tabsView.addTabToIgnoreClick(tabs[INDEX_CONTACTS]);
-        tabsView.addTabToIgnoreClick(tabs[INDEX_PROFILE]);
-        tabsView.addTabToIgnoreClick(tabs[INDEX_CALLS]);
+        tabs[INDEX_PROFILE].setLongClickable(true);
 
         for (int index = 0; index < tabs.length; index++) {
             final GlassTabView view = tabs[index];
@@ -381,7 +385,68 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
         tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        tabsViewWrapper.setClipChildren(false);
         tabsViewWrapper.setClipToPadding(false);
+        if (LiquidGlassBar.isSupported()) {
+            tabsView.setVisibility(View.INVISIBLE);
+            tabsView.setClickable(false);
+            tabsView.setEnabled(false);
+
+            final ColorDrawable fallbackBg = new ColorDrawable(getThemedColor(Theme.key_windowBackgroundWhite));
+            liquidGlassBar = new LiquidGlassBar(
+                context,
+                () -> viewPager,
+                new LiquidGlassBar.BackgroundProvider() {
+                    @Override
+                    public Drawable getBackdropBackground() {
+                        fallbackBg.setColor(getEstBackgroundColor());
+                        return fallbackBg;
+                    }
+
+                    @Override
+                    public int getFallbackBackgroundColor() {
+                        return getEstBackgroundColor();
+                    }
+                },
+                TABS_COUNT,
+                getActiveStockTabs(),
+                Theme.isCurrentThemeDark(),
+                position -> {
+                    if (viewPager == null || viewPager.isManualScrolling() || viewPager.isTouch()) {
+                        return;
+                    }
+                    if (viewPager.getCurrentPosition() == position) {
+                        final BaseFragment fragment = getCurrentVisibleFragment();
+                        if (fragment instanceof MainTabsActivity.TabFragmentDelegate) {
+                            ((MainTabsActivity.TabFragmentDelegate) fragment).onParentScrollToTop();
+                        }
+                        return;
+                    }
+                    selectTab(position, true);
+                    viewPager.scrollToPosition(position);
+                }
+            );
+            liquidGlassBar.syncSelected(viewPager.getCurrentPosition(), false);
+            liquidGlassBar.setOnTabLongClickListener((index, anchor) -> {
+                if (index == indexToPosition(INDEX_PROFILE)) {
+                    return openAccountSelector(anchor != null ? anchor : liquidGlassBar);
+                }
+                return false;
+            });
+            final int marginPx = dp(LiquidGlassBar.SIDE_MARGIN_DP - LiquidGlassBar.PAD_DP);
+            final int bottomPx = dp(LiquidGlassBar.BOTTOM_GAP_DP - LiquidGlassBar.PAD_DP);
+            final FrameLayout.LayoutParams lgLp = LayoutHelper.createFrame(
+                LayoutHelper.MATCH_PARENT,
+                (int) (LiquidGlassBar.BAR_HEIGHT_DP + LiquidGlassBar.PAD_DP * 2),
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL,
+                0, 0, 0, 0
+            );
+            lgLp.leftMargin = marginPx;
+            lgLp.rightMargin = marginPx;
+            lgLp.bottomMargin = bottomPx;
+            tabsViewWrapper.addView(liquidGlassBar, lgLp);
+            fadeView.setVisibility(View.GONE);
+        }
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
         updateLayoutWrapper = new UpdateLayoutWrapper(context);
@@ -425,7 +490,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         o.setBlur(true);
         o.translate(0, -dp(4));
         o.setGravity(Gravity.LEFT);
-        final ShapeDrawable bg = Theme.createRoundRectDrawable(dp(28), getThemedColor(Theme.key_windowBackgroundWhite));
+        final ShapeDrawable bg = Theme.createRoundRectDrawable(dp(28),
+                org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                        ? androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.isCurrentThemeDark() ? 0xFF2D313A : 0xFFFFFFFF, 145)
+                        : getThemedColor(Theme.key_windowBackgroundWhite));
         bg.getPaint().setShadowLayer(dp(6), 0, dp(1), Theme.multAlpha(0xFF000000, 0.15f));
         o.setScrimViewBackground(bg);
         o.show();
@@ -451,7 +519,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         o.setBlur(true);
         o.translate(0, -dp(4));
-        final ShapeDrawable bg = Theme.createRoundRectDrawable(dp(28), getThemedColor(Theme.key_windowBackgroundWhite));
+        final ShapeDrawable bg = Theme.createRoundRectDrawable(dp(28),
+                org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                        ? androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.isCurrentThemeDark() ? 0xFF2D313A : 0xFFFFFFFF, 145)
+                        : getThemedColor(Theme.key_windowBackgroundWhite));
         bg.getPaint().setShadowLayer(dp(6), 0, dp(1), Theme.multAlpha(0xFF000000, 0.15f));
         o.setScrimViewBackground(bg);
         o.show();
@@ -511,7 +582,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 //        o.setBlur(true);
         o.translate(-dp(8), -dp(4));
         o.setMaxHeight(dp(400));
-        final ShapeDrawable bg = Theme.createRoundRectDrawable(dp(28), getThemedColor(Theme.key_windowBackgroundWhite));
+        final ShapeDrawable bg = Theme.createRoundRectDrawable(dp(28),
+                org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                        ? androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.isCurrentThemeDark() ? 0xFF2D313A : 0xFFFFFFFF, 145)
+                        : getThemedColor(Theme.key_windowBackgroundWhite));
         bg.getPaint().setShadowLayer(dp(6), 0, dp(1), Theme.multAlpha(0xFF000000, 0.15f));
         o.setScrimViewBackground(bg);
         o.setGravity(Gravity.LEFT);
@@ -667,7 +741,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         o.setBlur(true);
         o.translate(0, -dp(4));
-        final ShapeDrawable bg = Theme.createRoundRectDrawable(dp(28), getThemedColor(Theme.key_windowBackgroundWhite));
+        final ShapeDrawable bg = Theme.createRoundRectDrawable(dp(28),
+                org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                        ? androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.isCurrentThemeDark() ? 0xFF2D313A : 0xFFFFFFFF, 145)
+                        : getThemedColor(Theme.key_windowBackgroundWhite));
         bg.getPaint().setShadowLayer(dp(6), 0, dp(1), Theme.multAlpha(0xFF000000, 0.15f));
         o.setScrimViewBackground(bg);
         o.show();
@@ -848,10 +925,22 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     public GlassTabView[] tabs;
 
+    private List<View> getActiveStockTabs() {
+        return Arrays.asList(
+            tabs[INDEX_CHATS],
+            tabs[INDEX_CONTACTS],
+            getUserConfig().showCallsTab ? tabs[INDEX_CALLS] : tabs[INDEX_SETTINGS],
+            tabs[INDEX_PROFILE]
+        );
+    }
+
     public void selectTab(int position, boolean animated) {
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
+        }
+        if (liquidGlassBar != null) {
+            liquidGlassBar.syncSelected(position, animated);
         }
     }
 
@@ -860,6 +949,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             final int position = indexToPosition(index);
             final float visibility = Math.max(0, 1f - Math.abs(position - animatedPosition));
             tabs[index].setGestureSelectedOverride(visibility, allow);
+        }
+        if (liquidGlassBar != null) {
+            liquidGlassBar.setGestureSelectedOverride(animatedPosition, allow);
         }
         tabsView.invalidate();
     }
@@ -892,6 +984,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private boolean canScrollInternal(MotionEvent ev, boolean forward) {
+        if (ev != null && contentView != null) {
+            final float x = ev.getX();
+            final float edgeGuard = dp(20);
+            if (x < edgeGuard || x > contentView.getWidth() - edgeGuard) {
+                return false;
+            }
+            if (tabsViewWrapper != null && tabsViewWrapper.getVisibility() == View.VISIBLE && ev.getY() >= tabsViewWrapper.getTop()) {
+                return false;
+            }
+        }
         final BaseFragment fragment = getCurrentVisibleFragment();
         if (fragment instanceof TabFragmentDelegate) {
             final TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
@@ -1028,6 +1130,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             .addGlobal(NotificationCenter.appUpdateLoading)
             .addGlobal(NotificationCenter.needSetDayNightTheme);
 
+        org.telegram.messenger.patatagram.PatataConfig.addDesignStyleListener(this);
         return super.onFragmentCreate();
     }
 
@@ -1041,7 +1144,21 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             observersGroup = null;
         }
 
+        org.telegram.messenger.patatagram.PatataConfig.removeDesignStyleListener(this);
         super.onFragmentDestroy();
+    }
+
+    @Override
+    public void onDesignStyleChanged(int newStyle) {
+        if (liquidGlassBar != null) {
+            liquidGlassBar.invalidate();
+        }
+        if (tabsView != null) {
+            tabsView.invalidate();
+        }
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
     }
 
     @Override
@@ -1054,6 +1171,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void checkUi_fadeView() {
         if (viewPager == null || fadeView == null) {
+            return;
+        }
+        if (liquidGlassBar != null) {
+            fadeView.setVisibility(View.GONE);
             return;
         }
 
@@ -1080,16 +1201,29 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final float scale = lerp(0.85f, 1f, factor);
 
         tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
-        tabsView.setClickable(factor > 1);
-        tabsView.setEnabled(factor > 1);
-        tabsView.setAlpha(factor);
-        tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        if (liquidGlassBar != null) {
+            tabsView.setClickable(false);
+            tabsView.setEnabled(false);
+            tabsView.setVisibility(View.INVISIBLE);
+            liquidGlassBar.setClickable(factor > 0.5f);
+            liquidGlassBar.setEnabled(factor > 0.5f);
+            liquidGlassBar.setAlpha(factor);
+            liquidGlassBar.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        } else {
+            tabsView.setClickable(factor > 1);
+            tabsView.setEnabled(factor > 1);
+            tabsView.setAlpha(factor);
+            tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void checkUi_callTabVisible(boolean callTabsVisible, boolean animated) {
         if (tabsView != null) {
             tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callTabsVisible, animated);
             tabsView.setViewVisible(tabs[INDEX_CALLS], callTabsVisible, animated);
+        }
+        if (liquidGlassBar != null) {
+            liquidGlassBar.setStockTabs(getActiveStockTabs());
         }
     }
 
@@ -1194,7 +1328,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private final RectF fragmentPosition = new RectF();
     private void blur3_invalidateBlur() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || iBlur3SourceTabGlass == null || fragmentView == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || iBlur3SourceTabGlass == null || fragmentView == null || !org.telegram.messenger.patatagram.glass.PatataGlassConfig.isCaptureAndBlurEnabled()) {
             return;
         }
 
@@ -1228,6 +1362,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             for (GlassTabView tabView : tabs) {
                 tabView.updateColorsLottie();
             }
+        }
+        if (liquidGlassBar != null) {
+            liquidGlassBar.setDark(Theme.isCurrentThemeDark());
         }
     }
 

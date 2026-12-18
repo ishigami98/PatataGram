@@ -52,6 +52,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
+import org.telegram.messenger.patatagram.PatataHomeWallpaperManager;
+import org.telegram.messenger.patatagram.glass.PatataGlassConfig;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -263,17 +265,30 @@ public class AboutLinkCell extends FrameLayout {
 
         drawText(canvas);
 
+        final boolean patataGlassActive = PatataHomeWallpaperManager.getInstance().isWallpaperActive() || PatataGlassConfig.isDesignLiquidGlass();
         float viewAlpha = showMoreTextBackgroundView.getAlpha();
         if (viewAlpha > 0) {
-            canvas.save();
-            canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (viewAlpha * 255), Canvas.ALL_SAVE_FLAG);
-            showMoreBackgroundDrawable.setAlpha((int) (alpha * 255));
-            canvas.translate(showMoreTextBackgroundView.getLeft(), showMoreTextBackgroundView.getTop());
-            showMoreTextBackgroundView.draw(canvas);
-            canvas.restore();
+            if (patataGlassActive) {
+                showMoreTextBackgroundView.setBackground(null);
+                canvas.save();
+                canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (viewAlpha * 255), Canvas.ALL_SAVE_FLAG);
+                canvas.translate(showMoreTextBackgroundView.getLeft(), showMoreTextBackgroundView.getTop());
+                showMoreTextBackgroundView.draw(canvas);
+                canvas.restore();
+            } else {
+                if (showMoreTextBackgroundView.getBackground() != showMoreBackgroundDrawable) {
+                    showMoreTextBackgroundView.setBackground(showMoreBackgroundDrawable);
+                }
+                canvas.save();
+                canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (viewAlpha * 255), Canvas.ALL_SAVE_FLAG);
+                showMoreBackgroundDrawable.setAlpha((int) (alpha * 255));
+                canvas.translate(showMoreTextBackgroundView.getLeft(), showMoreTextBackgroundView.getTop());
+                showMoreTextBackgroundView.draw(canvas);
+                canvas.restore();
+            }
         }
         viewAlpha = bottomShadow.getAlpha();
-        if (viewAlpha > 0) {
+        if (viewAlpha > 0 && !patataGlassActive) {
             canvas.save();
             canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (viewAlpha * 255), Canvas.ALL_SAVE_FLAG);
             canvas.translate(bottomShadow.getLeft(), bottomShadow.getTop());

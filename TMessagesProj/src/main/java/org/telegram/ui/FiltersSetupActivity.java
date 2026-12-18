@@ -664,8 +664,6 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 return super.onTouchEvent(e);
             }
         };
-        listView.setSections();
-        actionBar.setAdaptiveBackground(listView);
         DefaultItemAnimator itemAnimator = new DefaultItemAnimator();
         itemAnimator.setDurations(350);
         itemAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -677,6 +675,11 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
         listView.setVerticalScrollBarEnabled(false);
         itemTouchHelper = new ItemTouchHelper(new TouchHelperCallback());
         itemTouchHelper.attachToRecyclerView(listView);
+        if (fragmentView instanceof FrameLayout) {
+            org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.attachToSettingsScreen(
+                    this, (FrameLayout) fragmentView, listView, actionBar, false
+            );
+        }
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         listView.setAdapter(adapter = new ListAdapter(context));
         listView.setOnItemClickListener((view, position, x, y) -> {
@@ -900,7 +903,9 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                     break;
                 case VIEW_TYPE_FILTER:
                     FilterCell filterCell = new FilterCell(mContext);
-                    filterCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    filterCell.setBackgroundColor(org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                            ? android.graphics.Color.TRANSPARENT
+                            : Theme.getColor(Theme.key_windowBackgroundWhite));
                     filterCell.setOnReorderButtonTouchListener((v, event) -> {
                         if (event.getAction() == MotionEvent.ACTION_DOWN) {
                             itemTouchHelper.startDrag(listView.getChildViewHolder(filterCell));

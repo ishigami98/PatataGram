@@ -183,11 +183,25 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     }
 
     private Drawable bg;
+    private Drawable patataGlassBg;
+
+    public void setPatataGlassBackground(Drawable drawable) {
+        this.patataGlassBg = drawable;
+        invalidate();
+    }
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
-        if (bg != null) {
+        if (patataGlassBg != null) {
+            patataGlassBg.setBounds(
+                getPaddingLeft(),
+                getPaddingTop(),
+                getWidth() - getPaddingRight(),
+                getHeight() - getPaddingBottom()
+            );
+            patataGlassBg.draw(canvas);
+        } else if (bg != null) {
             bg.setBounds(
                 getPaddingLeft(),
                 getPaddingTop(),

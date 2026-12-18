@@ -165,6 +165,21 @@ public class NewContactBottomSheet extends BottomSheet implements AdapterView.On
         this.parentFragment = parentFragment;
         setCustomView(createView(getContext()));
         setTitle(LocaleController.getString(R.string.NewContactTitle), true);
+        if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                && containerView != null) {
+            final org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable sheetGlass =
+                    new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(containerView, resourcesProvider);
+            sheetGlass.setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.BOTTOM_SHEET)
+                    .setFrostedBlurMode(true)
+                    .setCornerRadii(dp(16), dp(16), 0f, 0f)
+                    .setSolidColorKey(Theme.key_dialogBackground);
+            final View srcView = parentFragment != null ? parentFragment.getFragmentView() : null;
+            sheetGlass.getBackdrop().setFallbackColor(Theme.getColor(Theme.key_dialogBackground, resourcesProvider));
+            if (srcView != null) {
+                sheetGlass.getBackdrop().setSourceView(srcView);
+            }
+            containerView.setBackground(sheetGlass);
+        }
     }
 
     public View createView(Context context) {

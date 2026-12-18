@@ -3286,12 +3286,50 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     public void setSections(boolean topPadding) {
         setSections(dp(12), dp(16), topPadding);
     }
+    private org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper patataDefaultSectionHelper;
+
     public void setSections(int padding, float roundRadius, boolean topPadding) {
+        if (patataDefaultSectionHelper == null) {
+            patataDefaultSectionHelper = new org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper(
+                    org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.SETTINGS_PANEL
+            ).setFrostedBlurMode(true);
+            final org.telegram.messenger.patatagram.PatataHomeWallpaperManager.Listener wpListener = () -> {
+                patataDefaultSectionHelper.invalidateDesign();
+                invalidate();
+            };
+            final org.telegram.messenger.patatagram.PatataConfig.DesignStyleListener styleListener = newStyle -> {
+                patataDefaultSectionHelper.invalidateDesign();
+                invalidate();
+            };
+            addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {
+                    org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().addListener(wpListener);
+                    org.telegram.messenger.patatagram.PatataConfig.addDesignStyleListener(styleListener);
+                    patataDefaultSectionHelper.invalidateDesign();
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().removeListener(wpListener);
+                    org.telegram.messenger.patatagram.PatataConfig.removeDesignStyleListener(styleListener);
+                    patataDefaultSectionHelper.destroy();
+                }
+            });
+        }
         setSections(
             view -> !(view instanceof TextInfoPrivacyCell || view instanceof ShadowSectionCell || view instanceof FiltersSetupActivity.HintInnerCell || view instanceof GraySectionCell || view instanceof CollapseTextCell) && !Objects.equals(view.getTag(), TAG_NOT_SECTION),
             padding,
             roundRadius,
-            this::drawBackgroundRect,
+            (c, rect, topRadius, bottomRadius, alpha) -> {
+                if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                        && c.isHardwareAccelerated()) {
+                    patataDefaultSectionHelper.drawSection(c, rect, topRadius, bottomRadius, alpha, this, resourcesProvider);
+                } else {
+                    drawBackgroundRect(c, rect, topRadius, bottomRadius, alpha);
+                }
+            },
             topPadding
         );
     }

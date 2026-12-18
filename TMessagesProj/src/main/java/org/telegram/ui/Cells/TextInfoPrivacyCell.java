@@ -226,4 +226,14 @@ public class TextInfoPrivacyCell extends FrameLayout {
     private int getThemedColor(int key) {
         return Theme.getColor(key, resourcesProvider);
     }
+
+    @Override
+    public void setBackgroundColor(int color) {
+        if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                && color == getThemedColor(Theme.key_windowBackgroundGray)) {
+            super.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            return;
+        }
+        super.setBackgroundColor(color);
+    }
 }

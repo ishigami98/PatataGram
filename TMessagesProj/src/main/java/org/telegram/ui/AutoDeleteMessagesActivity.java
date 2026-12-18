@@ -103,7 +103,9 @@ public class AutoDeleteMessagesActivity extends BaseFragment implements Notifica
 
         checkBoxContainer = new LinearLayout(getContext());
         checkBoxContainer.setOrientation(LinearLayout.VERTICAL);
-        checkBoxContainer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        if (!org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()) {
+            checkBoxContainer.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        }
         mainContainer.addView(checkBoxContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         HeaderCell headerCell = new HeaderCell(getContext());
@@ -182,7 +184,11 @@ public class AutoDeleteMessagesActivity extends BaseFragment implements Notifica
 
     private void updateItems() {
         for (int i = 0; i < arrayList.size(); i++) {
-            arrayList.get(i).setBackground(Theme.createSelectorWithBackgroundDrawable(Theme.getColor(Theme.key_windowBackgroundWhite), Theme.getColor(Theme.key_listSelector)));
+            arrayList.get(i).setBackground(
+                    org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                            ? Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ALL)
+                            : Theme.createSelectorWithBackgroundDrawable(Theme.getColor(Theme.key_windowBackgroundWhite), Theme.getColor(Theme.key_listSelector))
+            );
             arrayList.get(i).setOnClickListener(v -> {
                 if (v == customTimeButton) {
                     AlertsCreator.createAutoDeleteDatePickerDialog(getContext(), 1, null, new AlertsCreator.ScheduleDatePickerDelegate() {

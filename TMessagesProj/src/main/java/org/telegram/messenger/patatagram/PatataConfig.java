@@ -18,8 +18,8 @@ public final class PatataConfig {
     private static final String KEY_DELETED_DB_MIGRATED = "patata_deleted_db_migrated_v1";
 
     public static final String PROJECT_NAME = "PatataGram";
-    public static final String PATATA_VERSION_NAME = "1.2.2";
-    public static final int PATATA_VERSION_CODE = 4;
+    public static final String PATATA_VERSION_NAME = "1.2.3";
+    public static final int PATATA_VERSION_CODE = 5;
     public static final String CREATOR_NAME = "Ishigami";
     public static final String CREATOR_USERNAME = "ishigami98";
     public static final String VISUAL_IDENTITY_NAME = "Twilight & Cotton Candy";
@@ -86,6 +86,32 @@ public final class PatataConfig {
 
     // Configuración de Liquid Glass acelerado por GPU (Android 12+ / API 31+)
     public static final String KEY_LIQUID_GLASS_ENABLED = "patata_liquid_glass_enabled";
+    public static final String KEY_GLASS_PROFILE = "patata_glass_profile";
+    public static final String KEY_GLASS_REFRACTION_INTENSITY = "patata_glass_refraction_intensity";
+    public static final String KEY_GLASS_FRESNEL_INTENSITY = "patata_glass_fresnel_intensity";
+    public static final String KEY_GLASS_SPECULAR_INTENSITY = "patata_glass_specular_intensity";
+    public static final String KEY_GLASS_INNER_SHADOW_INTENSITY = "patata_glass_inner_shadow_intensity";
+    public static final String KEY_GLASS_DISPERSION_ENABLED = "patata_glass_dispersion_enabled";
+    public static final String KEY_GLASS_MAGNIFICATION_INTENSITY = "patata_glass_magnification_intensity";
+    public static final String KEY_GLASS_MAGNIFICATION_RADIUS = "patata_glass_magnification_radius";
+    public static final String KEY_GLASS_CURVATURE = "patata_glass_curvature";
+    public static final String KEY_GLASS_OPTICAL_THICKNESS = "patata_glass_optical_thickness";
+    public static final String KEY_GLASS_EDGE_DISTORTION = "patata_glass_edge_distortion";
+
+    // Selector global único de diseño visual (Liquid Glass / Blur / Color sólido)
+    public static final int DESIGN_LIQUID_GLASS = 0;
+    public static final int DESIGN_BLUR = 1;
+    public static final int DESIGN_SOLID = 2;
+    public static final String KEY_DESIGN_STYLE = "patata_design_style";
+
+    public interface DesignStyleListener {
+        void onDesignStyleChanged(int newStyle);
+    }
+
+    private static final java.util.concurrent.CopyOnWriteArrayList<DesignStyleListener> designStyleListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static volatile boolean designStyleLoaded;
+    private static volatile int cachedDesignStyle = DESIGN_LIQUID_GLASS;
 
     // Funciones nativas integradas (auditoría TeleVIP)
     public static final String KEY_VOICE_TO_MUSIC_ENABLED = "patata_voice_to_music_enabled";
@@ -100,6 +126,23 @@ public final class PatataConfig {
     public static final int SNOW_MODE_AUTO = 0;
     public static final int SNOW_MODE_ALWAYS_ON = 1;
     public static final int SNOW_MODE_OFF = 2;
+
+    // Configuración para ocultar la sección de historias en la lista de chats
+    public static final String KEY_HIDE_STORIES = "patata_hide_stories";
+    // Configuración para ocultar la fila de chats archivados en la lista de chats
+    public static final String KEY_HIDE_ARCHIVED_CHATS = "patata_hide_archived_chats";
+    // Configuración de fondo personalizado para la pantalla principal (independiente de los chats)
+    public static final String KEY_HOME_WALLPAPER_ENABLED = "patata_home_wallpaper_enabled";
+    public static final String KEY_HOME_WALLPAPER_SCALE_MODE = "patata_home_wallpaper_scale_mode";
+    public static final String KEY_HOME_WALLPAPER_DIM = "patata_home_wallpaper_dim";
+    public static final String KEY_HOME_WALLPAPER_PAN_X = "patata_home_wallpaper_pan_x";
+    public static final String KEY_HOME_WALLPAPER_PAN_Y = "patata_home_wallpaper_pan_y";
+    public static final String KEY_HOME_WALLPAPER_ZOOM = "patata_home_wallpaper_zoom";
+    public static final String KEY_HOME_WALLPAPER_BLUR = "patata_home_wallpaper_blur";
+    public static final String KEY_HOME_WALLPAPER_MOTION = "patata_home_wallpaper_motion";
+    public static final int HOME_WALLPAPER_MODE_FILL = 0;
+    public static final int HOME_WALLPAPER_MODE_FIT = 1;
+    public static final int HOME_WALLPAPER_MODE_MANUAL = 2;
 
     // Paleta Twilight — Modo Oscuro (Inspirada en Discord Nitro, verificada WCAG 2.1)
     public static final int COLOR_TWILIGHT_BG_PRIMARY = 0xFF141122;
@@ -153,6 +196,9 @@ public final class PatataConfig {
     private static volatile boolean transferOptimizerEnabledLoaded;
     private static volatile boolean cachedLiquidGlassEnabled = false;
     private static volatile boolean liquidGlassEnabledLoaded;
+    private static volatile org.telegram.messenger.patatagram.glass.PatataGlassProfile cachedGlassProfile =
+            org.telegram.messenger.patatagram.glass.PatataGlassProfile.TINT;
+    private static volatile boolean glassProfileLoaded;
     private static volatile boolean cachedVoiceToMusicEnabled = false;
     private static volatile boolean voiceToMusicEnabledLoaded;
     private static volatile boolean cachedAllowCopyAndForward = false;
@@ -165,6 +211,10 @@ public final class PatataConfig {
     private static volatile boolean ghostHideStoryViewsLoaded;
     private static volatile boolean cachedGhostHideOnline = false;
     private static volatile boolean ghostHideOnlineLoaded;
+    private static volatile boolean cachedHideStories = false;
+    private static volatile boolean hideStoriesLoaded;
+    private static volatile boolean cachedHideArchivedChats = false;
+    private static volatile boolean hideArchivedChatsLoaded;
     private static volatile int cachedTranslateDisplayMode = TRANSLATE_DISPLAY_BOTH;
     private static volatile boolean translateDisplayModeLoaded;
 
@@ -698,47 +748,394 @@ public final class PatataConfig {
         return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S;
     }
 
+    public static org.telegram.messenger.patatagram.glass.PatataGlassProfile getGlassProfile() {
+        if (glassProfileLoaded) {
+            return cachedGlassProfile;
+        }
+        SharedPreferences prefs = getPreferences();
+        if (prefs == null) {
+            return org.telegram.messenger.patatagram.glass.PatataGlassProfile.TINT;
+        }
+        if (prefs.contains(KEY_GLASS_PROFILE)) {
+            String raw = null;
+            try {
+                raw = prefs.getString(KEY_GLASS_PROFILE, null);
+            } catch (ClassCastException ignored) {
+                raw = null;
+            }
+            cachedGlassProfile = org.telegram.messenger.patatagram.glass.PatataGlassProfile.fromStorageKey(
+                    raw, org.telegram.messenger.patatagram.glass.PatataGlassProfile.TINT);
+        } else if (prefs.contains(KEY_LIQUID_GLASS_ENABLED)) {
+            boolean legacyEnabled = prefs.getBoolean(KEY_LIQUID_GLASS_ENABLED, false);
+            cachedGlassProfile = legacyEnabled
+                    ? org.telegram.messenger.patatagram.glass.PatataGlassProfile.FULL
+                    : org.telegram.messenger.patatagram.glass.PatataGlassProfile.TINT;
+            prefs.edit().putString(KEY_GLASS_PROFILE, cachedGlassProfile.storageKey).apply();
+        } else {
+            cachedGlassProfile = org.telegram.messenger.patatagram.glass.PatataGlassProfile.TINT;
+        }
+        glassProfileLoaded = true;
+        return cachedGlassProfile;
+    }
+
+    public static void setGlassProfile(org.telegram.messenger.patatagram.glass.PatataGlassProfile profile) {
+        if (profile == null) {
+            profile = org.telegram.messenger.patatagram.glass.PatataGlassProfile.TINT;
+        }
+        cachedGlassProfile = profile;
+        glassProfileLoaded = true;
+
+        final boolean fullSelected = profile == org.telegram.messenger.patatagram.glass.PatataGlassProfile.FULL
+                && isLiquidGlassSupported();
+        cachedLiquidGlassEnabled = fullSelected;
+        liquidGlassEnabledLoaded = true;
+
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit()
+                    .putString(KEY_GLASS_PROFILE, profile.storageKey)
+                    .putBoolean(KEY_LIQUID_GLASS_ENABLED, fullSelected)
+                    .commit();
+        }
+        if (profile == org.telegram.messenger.patatagram.glass.PatataGlassProfile.FULL && isLiquidGlassSupported()) {
+            org.telegram.messenger.LiteMode.toggleFlag(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS, true);
+            org.telegram.messenger.LiteMode.toggleFlag(org.telegram.messenger.LiteMode.FLAG_CHAT_BLUR, true);
+        } else if (profile == org.telegram.messenger.patatagram.glass.PatataGlassProfile.FROST && isLiquidGlassSupported()) {
+            org.telegram.messenger.LiteMode.toggleFlag(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS, false);
+            org.telegram.messenger.LiteMode.toggleFlag(org.telegram.messenger.LiteMode.FLAG_CHAT_BLUR, true);
+        } else {
+            org.telegram.messenger.LiteMode.toggleFlag(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS, false);
+            org.telegram.messenger.LiteMode.toggleFlag(org.telegram.messenger.LiteMode.FLAG_CHAT_BLUR, false);
+        }
+    }
+
+    public static void addDesignStyleListener(DesignStyleListener listener) {
+        if (listener != null && !designStyleListeners.contains(listener)) {
+            designStyleListeners.add(listener);
+        }
+    }
+
+    public static void removeDesignStyleListener(DesignStyleListener listener) {
+        if (listener != null) {
+            designStyleListeners.remove(listener);
+        }
+    }
+
+    public static int getDesignStyle() {
+        if (designStyleLoaded) {
+            return cachedDesignStyle;
+        }
+        SharedPreferences prefs = getPreferences();
+        if (prefs == null) {
+            return isLiquidGlassSupported() ? DESIGN_LIQUID_GLASS : DESIGN_SOLID;
+        }
+        if (prefs.contains(KEY_DESIGN_STYLE)) {
+            int raw = prefs.getInt(KEY_DESIGN_STYLE, DESIGN_LIQUID_GLASS);
+            cachedDesignStyle = Math.max(DESIGN_LIQUID_GLASS, Math.min(DESIGN_SOLID, raw));
+        } else {
+            // Migración segura desde preferencias previas de perfil/Liquid Glass
+            if (prefs.contains(KEY_GLASS_PROFILE) || prefs.contains(KEY_LIQUID_GLASS_ENABLED)) {
+                org.telegram.messenger.patatagram.glass.PatataGlassProfile legacy = getGlassProfile();
+                if (legacy == org.telegram.messenger.patatagram.glass.PatataGlassProfile.FULL && isLiquidGlassSupported()) {
+                    cachedDesignStyle = DESIGN_LIQUID_GLASS;
+                } else if (legacy == org.telegram.messenger.patatagram.glass.PatataGlassProfile.FROST && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    cachedDesignStyle = DESIGN_BLUR;
+                } else {
+                    cachedDesignStyle = DESIGN_SOLID;
+                }
+            } else {
+                cachedDesignStyle = isLiquidGlassSupported() ? DESIGN_LIQUID_GLASS : DESIGN_SOLID;
+            }
+            prefs.edit().putInt(KEY_DESIGN_STYLE, cachedDesignStyle).apply();
+        }
+        designStyleLoaded = true;
+        return cachedDesignStyle;
+    }
+
+    public static void setDesignStylePreviewOnly(int style) {
+        cachedDesignStyle = Math.max(DESIGN_LIQUID_GLASS, Math.min(DESIGN_SOLID, style));
+        designStyleLoaded = true;
+    }
+
+    public static void setDesignStyle(int style) {
+        final int clamped = Math.max(DESIGN_LIQUID_GLASS, Math.min(DESIGN_SOLID, style));
+        cachedDesignStyle = clamped;
+        designStyleLoaded = true;
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putInt(KEY_DESIGN_STYLE, clamped).commit();
+        }
+        final org.telegram.messenger.patatagram.glass.PatataGlassProfile mappedProfile;
+        if (clamped == DESIGN_LIQUID_GLASS) {
+            mappedProfile = org.telegram.messenger.patatagram.glass.PatataGlassProfile.FULL;
+        } else if (clamped == DESIGN_BLUR) {
+            mappedProfile = org.telegram.messenger.patatagram.glass.PatataGlassProfile.FROST;
+        } else {
+            mappedProfile = org.telegram.messenger.patatagram.glass.PatataGlassProfile.TINT;
+        }
+        setGlassProfile(mappedProfile);
+        for (DesignStyleListener l : designStyleListeners) {
+            try {
+                l.onDesignStyleChanged(clamped);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
     public static boolean isLiquidGlassEnabled() {
         if (!isLiquidGlassSupported()) {
             return false;
         }
-        if (liquidGlassEnabledLoaded) {
-            return cachedLiquidGlassEnabled;
-        }
-        SharedPreferences prefs = getPreferences();
-        if (prefs == null) {
-            return false;
-        }
-        cachedLiquidGlassEnabled = prefs.getBoolean(KEY_LIQUID_GLASS_ENABLED, false);
-        liquidGlassEnabledLoaded = true;
-        return cachedLiquidGlassEnabled;
+        return getGlassProfile() == org.telegram.messenger.patatagram.glass.PatataGlassProfile.FULL;
     }
 
     public static void setLiquidGlassEnabled(boolean enabled) {
         if (!isLiquidGlassSupported()) {
             return;
         }
-        cachedLiquidGlassEnabled = enabled;
-        liquidGlassEnabledLoaded = true;
-        SharedPreferences prefs = getPreferences();
-        if (prefs != null) {
-            prefs.edit().putBoolean(KEY_LIQUID_GLASS_ENABLED, enabled).commit();
-        }
-        org.telegram.messenger.LiteMode.toggleFlag(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS, enabled);
-        if (enabled) {
-            org.telegram.messenger.LiteMode.toggleFlag(org.telegram.messenger.LiteMode.FLAG_CHAT_BLUR, true);
-        }
+        setGlassProfile(enabled
+                ? org.telegram.messenger.patatagram.glass.PatataGlassProfile.FULL
+                : org.telegram.messenger.patatagram.glass.PatataGlassProfile.TINT);
     }
 
     public static void syncLiquidGlassFromLiteMode(boolean enabled) {
         if (!isLiquidGlassSupported()) {
             return;
         }
+        org.telegram.messenger.patatagram.glass.PatataGlassProfile current = getGlassProfile();
+        org.telegram.messenger.patatagram.glass.PatataGlassProfile next = enabled
+                ? org.telegram.messenger.patatagram.glass.PatataGlassProfile.FULL
+                : (current == org.telegram.messenger.patatagram.glass.PatataGlassProfile.FULL
+                        ? org.telegram.messenger.patatagram.glass.PatataGlassProfile.TINT
+                        : current);
+        cachedGlassProfile = next;
+        glassProfileLoaded = true;
         cachedLiquidGlassEnabled = enabled;
         liquidGlassEnabledLoaded = true;
         SharedPreferences prefs = getPreferences();
         if (prefs != null) {
-            prefs.edit().putBoolean(KEY_LIQUID_GLASS_ENABLED, enabled).apply();
+            prefs.edit()
+                    .putString(KEY_GLASS_PROFILE, next.storageKey)
+                    .putBoolean(KEY_LIQUID_GLASS_ENABLED, enabled)
+                    .apply();
+        }
+    }
+
+    public static float getGlassRefractionIntensityPref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0f, Math.min(1.5f, prefs.getFloat(KEY_GLASS_REFRACTION_INTENSITY, 0.90f))) : 0.90f;
+    }
+
+    public static void setGlassRefractionIntensityPref(float value) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_GLASS_REFRACTION_INTENSITY, Math.max(0f, Math.min(1.5f, value))).apply();
+        }
+    }
+
+    public static float getGlassFresnelIntensityPref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0f, Math.min(1.5f, prefs.getFloat(KEY_GLASS_FRESNEL_INTENSITY, 0.85f))) : 0.85f;
+    }
+
+    public static void setGlassFresnelIntensityPref(float value) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_GLASS_FRESNEL_INTENSITY, Math.max(0f, Math.min(1.5f, value))).apply();
+        }
+    }
+
+    public static float getGlassSpecularIntensityPref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0f, Math.min(1.5f, prefs.getFloat(KEY_GLASS_SPECULAR_INTENSITY, 0.80f))) : 0.80f;
+    }
+
+    public static void setGlassSpecularIntensityPref(float value) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_GLASS_SPECULAR_INTENSITY, Math.max(0f, Math.min(1.5f, value))).apply();
+        }
+    }
+
+    public static float getGlassInnerShadowIntensityPref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0f, Math.min(1.0f, prefs.getFloat(KEY_GLASS_INNER_SHADOW_INTENSITY, 0.35f))) : 0.35f;
+    }
+
+    public static void setGlassInnerShadowIntensityPref(float value) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_GLASS_INNER_SHADOW_INTENSITY, Math.max(0f, Math.min(1.0f, value))).apply();
+        }
+    }
+
+    public static boolean isGlassDispersionEnabledPref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? prefs.getBoolean(KEY_GLASS_DISPERSION_ENABLED, true) : true;
+    }
+
+    public static void setGlassDispersionEnabledPref(boolean enabled) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putBoolean(KEY_GLASS_DISPERSION_ENABLED, enabled).apply();
+        }
+    }
+
+    public static float getGlassMagnificationIntensityPref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0f, Math.min(0.85f, prefs.getFloat(KEY_GLASS_MAGNIFICATION_INTENSITY, 0.42f))) : 0.42f;
+    }
+
+    public static void setGlassMagnificationIntensityPref(float value) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_GLASS_MAGNIFICATION_INTENSITY, Math.max(0f, Math.min(0.85f, value))).apply();
+        }
+    }
+
+    public static float getGlassMagnificationRadiusPref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0.35f, Math.min(1.0f, prefs.getFloat(KEY_GLASS_MAGNIFICATION_RADIUS, 0.78f))) : 0.78f;
+    }
+
+    public static void setGlassMagnificationRadiusPref(float value) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_GLASS_MAGNIFICATION_RADIUS, Math.max(0.35f, Math.min(1.0f, value))).apply();
+        }
+    }
+
+    public static float getGlassCurvaturePref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0.5f, Math.min(2.0f, prefs.getFloat(KEY_GLASS_CURVATURE, 1.35f))) : 1.35f;
+    }
+
+    public static void setGlassCurvaturePref(float value) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_GLASS_CURVATURE, Math.max(0.5f, Math.min(2.0f, value))).apply();
+        }
+    }
+
+    public static float getGlassOpticalThicknessPref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0.6f, Math.min(2.0f, prefs.getFloat(KEY_GLASS_OPTICAL_THICKNESS, 1.20f))) : 1.20f;
+    }
+
+    public static void setGlassOpticalThicknessPref(float value) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_GLASS_OPTICAL_THICKNESS, Math.max(0.6f, Math.min(2.0f, value))).apply();
+        }
+    }
+
+    public static float getGlassEdgeDistortionPref() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0.5f, Math.min(2.0f, prefs.getFloat(KEY_GLASS_EDGE_DISTORTION, 1.15f))) : 1.15f;
+    }
+
+    public static void setGlassEdgeDistortionPref(float value) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_GLASS_EDGE_DISTORTION, Math.max(0.5f, Math.min(2.0f, value))).apply();
+        }
+    }
+
+    public static boolean isHomeWallpaperEnabled() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null && prefs.getBoolean(KEY_HOME_WALLPAPER_ENABLED, false);
+    }
+
+    public static void setHomeWallpaperEnabled(boolean enabled) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putBoolean(KEY_HOME_WALLPAPER_ENABLED, enabled).apply();
+        }
+    }
+
+    public static int getHomeWallpaperScaleMode() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? prefs.getInt(KEY_HOME_WALLPAPER_SCALE_MODE, HOME_WALLPAPER_MODE_FILL) : HOME_WALLPAPER_MODE_FILL;
+    }
+
+    public static void setHomeWallpaperScaleMode(int mode) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            int safeMode = (mode >= HOME_WALLPAPER_MODE_FILL && mode <= HOME_WALLPAPER_MODE_MANUAL)
+                    ? mode : HOME_WALLPAPER_MODE_FILL;
+            prefs.edit().putInt(KEY_HOME_WALLPAPER_SCALE_MODE, safeMode).apply();
+        }
+    }
+
+    public static float getHomeWallpaperPanX() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(-1f, Math.min(1f, prefs.getFloat(KEY_HOME_WALLPAPER_PAN_X, 0f))) : 0f;
+    }
+
+    public static void setHomeWallpaperPanX(float panX) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_HOME_WALLPAPER_PAN_X, Math.max(-1f, Math.min(1f, panX))).apply();
+        }
+    }
+
+    public static float getHomeWallpaperPanY() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(-1f, Math.min(1f, prefs.getFloat(KEY_HOME_WALLPAPER_PAN_Y, 0f))) : 0f;
+    }
+
+    public static void setHomeWallpaperPanY(float panY) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_HOME_WALLPAPER_PAN_Y, Math.max(-1f, Math.min(1f, panY))).apply();
+        }
+    }
+
+    public static float getHomeWallpaperZoom() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0.5f, Math.min(4.0f, prefs.getFloat(KEY_HOME_WALLPAPER_ZOOM, 1.0f))) : 1.0f;
+    }
+
+    public static void setHomeWallpaperZoom(float zoom) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putFloat(KEY_HOME_WALLPAPER_ZOOM, Math.max(0.5f, Math.min(4.0f, zoom))).apply();
+        }
+    }
+
+    public static int getHomeWallpaperBlur() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0, Math.min(100, prefs.getInt(KEY_HOME_WALLPAPER_BLUR, 0))) : 0;
+    }
+
+    public static void setHomeWallpaperBlur(int blurPercent) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putInt(KEY_HOME_WALLPAPER_BLUR, Math.max(0, Math.min(100, blurPercent))).apply();
+        }
+    }
+
+    public static boolean isHomeWallpaperMotionEnabled() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null && prefs.getBoolean(KEY_HOME_WALLPAPER_MOTION, false);
+    }
+
+    public static void setHomeWallpaperMotionEnabled(boolean enabled) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putBoolean(KEY_HOME_WALLPAPER_MOTION, enabled).apply();
+        }
+    }
+
+    public static int getHomeWallpaperDim() {
+        SharedPreferences prefs = getPreferences();
+        return prefs != null ? Math.max(0, Math.min(80, prefs.getInt(KEY_HOME_WALLPAPER_DIM, 25))) : 25;
+    }
+
+    public static void setHomeWallpaperDim(int dimPercent) {
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putInt(KEY_HOME_WALLPAPER_DIM, Math.max(0, Math.min(80, dimPercent))).apply();
         }
     }
 
@@ -922,5 +1319,49 @@ public final class PatataConfig {
             return false;
         }
         return isWithinHolidaySnowWindow();
+    }
+
+    public static boolean isHideStoriesEnabled() {
+        if (hideStoriesLoaded) {
+            return cachedHideStories;
+        }
+        SharedPreferences prefs = getPreferences();
+        if (prefs == null) {
+            return false;
+        }
+        cachedHideStories = prefs.getBoolean(KEY_HIDE_STORIES, false);
+        hideStoriesLoaded = true;
+        return cachedHideStories;
+    }
+
+    public static void setHideStoriesEnabled(boolean enabled) {
+        cachedHideStories = enabled;
+        hideStoriesLoaded = true;
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putBoolean(KEY_HIDE_STORIES, enabled).apply();
+        }
+    }
+
+    public static boolean isHideArchivedChatsEnabled() {
+        if (hideArchivedChatsLoaded) {
+            return cachedHideArchivedChats;
+        }
+        SharedPreferences prefs = getPreferences();
+        if (prefs == null) {
+            return false;
+        }
+        cachedHideArchivedChats = prefs.getBoolean(KEY_HIDE_ARCHIVED_CHATS, false);
+        hideArchivedChatsLoaded = true;
+        return cachedHideArchivedChats;
+    }
+
+    public static void setHideArchivedChatsEnabled(boolean enabled) {
+        cachedHideArchivedChats = enabled;
+        hideArchivedChatsLoaded = true;
+        SharedPreferences prefs = getPreferences();
+        if (prefs != null) {
+            prefs.edit().putBoolean(KEY_HIDE_ARCHIVED_CHATS, enabled).apply();
+        }
     }
 }

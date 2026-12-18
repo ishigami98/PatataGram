@@ -59,6 +59,7 @@ public class ProfileActionsView extends View {
     private final List<Action> actions = new ArrayList<>();
     private final Paint paint = new Paint();
     private final Paint shaderPaint = new Paint();
+    private final java.util.ArrayList<org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable> patataGlassPool = new java.util.ArrayList<>();
     private float parentExpanded;
 
     public boolean isAnimatingCallAction = false;
@@ -314,14 +315,49 @@ public class ProfileActionsView extends View {
                         paint.setShadowLayer(0, 0, 0, 0);
                     }
 
-                    canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
-                    if (radialGradient != null) {
-                        int wasAlpha2 = shaderPaint.getAlpha();
-                        shaderPaint.setAlpha((int) (action.getAlpha() * alphaFraction1 * wasAlpha2));
-                        matrix.setTranslate(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top);
-                        radialGradient.setLocalMatrix(matrix);
-                        canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, shaderPaint);
-                        shaderPaint.setAlpha(wasAlpha2);
+                    if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                            && org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                            && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                            && canvas.isHardwareAccelerated()) {
+                        while (patataGlassPool.size() <= i) {
+                            org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable d =
+                                    new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(this, null);
+                            d.setShadowEnabled(false);
+                            patataGlassPool.add(d);
+                        }
+                        final org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable cardGlass = patataGlassPool.get(i);
+                        final View rootView = getRootView();
+                        final int rw = rootView != null && rootView.getWidth() > 0 ? rootView.getWidth() : getWidth();
+                        final int rh = rootView != null && rootView.getHeight() > 0 ? rootView.getHeight() : getHeight();
+                        final int[] loc = new int[2];
+                        getLocationInWindow(loc);
+                        final float ox = loc[0] + AndroidUtilities.rectTmp.left;
+                        final float oy = loc[1] + AndroidUtilities.rectTmp.top;
+                        cardGlass.getBackdrop().setPrimaryRecorder((c2, w2, h2) -> {
+                            c2.save();
+                            c2.translate(-ox, -oy);
+                            org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(c2, rw, rh, Color.BLACK);
+                            c2.restore();
+                        });
+                        cardGlass.setCornerRadius(r);
+                        cardGlass.setBounds(
+                                (int) AndroidUtilities.rectTmp.left,
+                                (int) AndroidUtilities.rectTmp.top,
+                                (int) AndroidUtilities.rectTmp.right,
+                                (int) AndroidUtilities.rectTmp.bottom
+                        );
+                        cardGlass.setAlpha(Math.max(0, Math.min(255, (int) (255 * action.getAlpha() * alphaFraction1))));
+                        cardGlass.draw(canvas);
+                    } else {
+                        canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, paint);
+                        if (radialGradient != null) {
+                            int wasAlpha2 = shaderPaint.getAlpha();
+                            shaderPaint.setAlpha((int) (action.getAlpha() * alphaFraction1 * wasAlpha2));
+                            matrix.setTranslate(AndroidUtilities.rectTmp.left, AndroidUtilities.rectTmp.top);
+                            radialGradient.setLocalMatrix(matrix);
+                            canvas.drawRoundRect(AndroidUtilities.rectTmp, r, r, shaderPaint);
+                            shaderPaint.setAlpha(wasAlpha2);
+                        }
                     }
                     paint.setAlpha(wasAlpha);
                 }

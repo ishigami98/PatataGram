@@ -256,9 +256,8 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
 
         super.createView(context);
         this.listView = super.listView;
-        listView.setSections();
+        applyPatataGlassSections();
         listView.setClipToPadding(false);
-        actionBar.setAdaptiveBackground(listView);
         if (parentLayout != null && parentLayout.isRightLayout()) {
             actionBar.setBackButtonImage(R.drawable.ic_ab_close);
         }
@@ -1100,7 +1099,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     }
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
-        listView.setPadding(0, 0, 0, bottom);
+        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.applyOverlayActionBarPadding(listView, actionBar, top, bottom);
         listView.setClipToPadding(false);
     }
 }

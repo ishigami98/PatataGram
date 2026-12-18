@@ -313,6 +313,7 @@ public class AndroidUtilities {
     private static Vibrator vibrator;
 
     private static Boolean isTablet = null, wasTablet = null, isSmallScreen = null;
+    private static volatile int currentWindowWidthDp = -1;
     private static int adjustOwnerClassGuid = 0;
     private static int altFocusableClassGuid = 0;
 
@@ -2809,6 +2810,7 @@ public class AndroidUtilities {
             ViewConfiguration vc = ViewConfiguration.get(context);
             touchSlop = vc.getScaledTouchSlop();
             isSmallScreen = null;
+            currentWindowWidthDp = org.telegram.messenger.patatagram.ui.PatataAdaptiveLayoutHelper.getWindowWidthDp(context, configuration);
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -2955,7 +2957,12 @@ public class AndroidUtilities {
     }
 
     public static boolean isTabletForce() {
-        return ApplicationLoader.applicationContext != null && ApplicationLoader.applicationContext.getResources().getBoolean(R.bool.isTablet);
+        boolean resTablet = ApplicationLoader.applicationContext != null
+                && ApplicationLoader.applicationContext.getResources().getBoolean(R.bool.isTablet);
+        return org.telegram.messenger.patatagram.ui.PatataAdaptiveLayoutHelper.isWideWindowForTabletUi(
+                currentWindowWidthDp,
+                resTablet
+        );
     }
 
     public static boolean isTabletInternal() {

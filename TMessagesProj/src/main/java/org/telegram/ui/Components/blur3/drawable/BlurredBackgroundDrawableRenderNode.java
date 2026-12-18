@@ -14,9 +14,12 @@ import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 
+import org.telegram.messenger.LiteMode;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.LiquidGlassEffect;
 import org.telegram.ui.Components.blur3.source.BlurredBackgroundSource;
+import org.telegram.ui.Components.liquidglass.LiquidGlassBar;
+import org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect;
 
 @RequiresApi(api = Build.VERSION_CODES.Q)
 public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawable {
@@ -53,10 +56,29 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
     }
 
     private LiquidGlassEffect liquidGlassEffect;
+    private LiquidGlassSurfaceEffect globalSurfaceEffect;
+    private LiquidGlassSurfaceEffect.SurfacePreset surfacePresetOverride;
+
+    @Override
+    public org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable setSurfacePreset(
+            @androidx.annotation.Nullable LiquidGlassSurfaceEffect.SurfacePreset preset
+    ) {
+        if (this.surfacePresetOverride != preset) {
+            this.surfacePresetOverride = preset;
+            this.renderNodeInvalidated = true;
+        }
+        return this;
+    }
 
     @RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     public void setLiquidGlassEffectAllowed() {
-        liquidGlassEffect = new LiquidGlassEffect(renderNodeFill);
+        if (LiquidGlassBar.isSupported() && org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()) {
+            globalSurfaceEffect = new LiquidGlassSurfaceEffect(renderNodeFill);
+            liquidGlassEffect = null;
+        } else {
+            liquidGlassEffect = null;
+            globalSurfaceEffect = null;
+        }
     }
 
 
@@ -114,31 +136,60 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
         c = renderNodeFill.beginRecording();
         c.save();
         c.translate(-sL, -sT);
-        if (liquidGlassEffect != null && Build.VERSION.SDK_INT >= 33) {
-            final int thickness = Math.max(Math.min(
-                boundProps.liquidThickness <= 0 ? dp(11) : boundProps.liquidThickness,
-                Math.min(boundProps.boundsWithPadding.width(), boundProps.boundsWithPadding.height()) / 5), 1);
-
-            liquidGlassEffect.update(
-                0, 0, boundProps.boundsWithPadding.width(), boundProps.boundsWithPadding.height(),
-                boundProps.shaderRadii[0], boundProps.shaderRadii[2], boundProps.shaderRadii[4], boundProps.shaderRadii[6],
-                thickness,
-                boundProps.liquidIntensity,
-                boundProps.liquidIndex,
-                backgroundColor
+        final LiquidGlassSurfaceEffect.SurfacePreset activePreset = resolvePreset();
+        final boolean designLiquid = org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass();
+        final boolean designSolid = org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignSolid();
+        if (designLiquid && Build.VERSION.SDK_INT >= 33) {
+            if (globalSurfaceEffect == null) {
+                globalSurfaceEffect = new LiquidGlassSurfaceEffect(renderNodeFill);
+            }
+            final int w = boundProps.boundsWithPadding.width();
+            final int h = boundProps.boundsWithPadding.height();
+            globalSurfaceEffect.update(
+                w, h,
+                boundProps.shaderRadii[0], boundProps.shaderRadii[2],
+                boundProps.shaderRadii[4], boundProps.shaderRadii[6],
+                0f, 1.0f, activePreset
             );
+        } else {
+            if (globalSurfaceEffect != null && Build.VERSION.SDK_INT >= 33) {
+                globalSurfaceEffect.clearEffect();
+            }
+            renderNodeFill.setRenderEffect(null);
         }
         source.draw(c, sL, sT, sR, sB);
-        c.save();
+        c.restore();
         renderNodeFill.endRecording();
 
 
         c = renderNode.beginRecording();
-        if (Color.alpha(backgroundColor) == 255) {
-            c.drawColor(backgroundColor);
+        if (designSolid || Color.alpha(backgroundColor) == 255) {
+            c.drawColor(Color.alpha(backgroundColor) == 0 ? 0 : (backgroundColor | 0xFF000000));
         } else {
             c.drawRenderNode(renderNodeFill);
-            if (liquidGlassEffect == null && Color.alpha(backgroundColor) != 0) {
+            if (designLiquid && globalSurfaceEffect != null && Build.VERSION.SDK_INT >= 33) {
+                final int neutralTint = org.telegram.ui.Components.liquidglass.PatataLiquidGlassEngine.getNeutralSurfaceColor(Theme.isCurrentThemeDark(), activePreset);
+                c.drawColor(neutralTint);
+                final float maxR = Math.max(
+                    Math.max(boundProps.shaderRadii[0], boundProps.shaderRadii[2]),
+                    Math.max(boundProps.shaderRadii[4], boundProps.shaderRadii[6])
+                );
+                globalSurfaceEffect.drawInnerShadow(
+                    c,
+                    boundProps.boundsWithPadding.width(),
+                    boundProps.boundsWithPadding.height(),
+                    maxR,
+                    Theme.isCurrentThemeDark(),
+                    activePreset
+                );
+                globalSurfaceEffect.drawRim(
+                    c,
+                    boundProps.boundsWithPadding.width(),
+                    boundProps.boundsWithPadding.height(),
+                    maxR,
+                    activePreset
+                );
+            } else if (Color.alpha(backgroundColor) != 0) {
                 c.drawColor(backgroundColor);
             }
         }
@@ -218,5 +269,19 @@ public class BlurredBackgroundDrawableRenderNode extends BlurredBackgroundDrawab
     protected void onSourceRelativePositionChanged(RectF position) {
         super.onSourceRelativePositionChanged(position);
         source.dispatchOnDrawablesRelativePositionChange();
+    }
+
+    private LiquidGlassSurfaceEffect.SurfacePreset resolvePreset() {
+        if (surfacePresetOverride != null) {
+            return surfacePresetOverride;
+        }
+        final int h = boundProps.boundsWithPadding.height();
+        if (h > dp(120)) {
+            return LiquidGlassSurfaceEffect.SurfacePreset.PANEL_SHEET;
+        }
+        if (h <= dp(68) && boundProps.shaderRadii[0] >= dp(18)) {
+            return LiquidGlassSurfaceEffect.SurfacePreset.INPUT_BAR;
+        }
+        return LiquidGlassSurfaceEffect.SurfacePreset.HEADER_BAR;
     }
 }

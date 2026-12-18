@@ -16,6 +16,9 @@ import androidx.annotation.RequiresApi;
 
 import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.MediaDataController;
+import org.telegram.messenger.patatagram.glass.PatataCapturePolicy;
+import org.telegram.messenger.patatagram.glass.PatataGlassDiagnostics;
+import org.telegram.messenger.patatagram.glass.PatataSurfaceType;
 import org.telegram.messenger.utils.RenderNodeEffects;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
@@ -27,20 +30,40 @@ import java.util.List;
 @RequiresApi(api = Build.VERSION_CODES.S)
 public class DownscaleScrollableNoiseSuppressor {
     public final boolean isLiquidGlassEnabled;
-    public final boolean allowNoiseSuppress;
+    public boolean allowNoiseSuppress;
     private final boolean simpleMode;
-    private final int k;
+    private final boolean adaptiveCapture;
+    private final PatataSurfaceType surfaceType;
+    private @Nullable PatataCapturePolicy.Decision lastDecision;
+    private int k;
 
     public DownscaleScrollableNoiseSuppressor() {
-        this(true, false);
+        this(true, false, false, PatataSurfaceType.GENERIC);
+    }
+
+    public DownscaleScrollableNoiseSuppressor(PatataSurfaceType surfaceType) {
+        this(true, false, true, surfaceType != null ? surfaceType : PatataSurfaceType.GENERIC);
     }
 
     public DownscaleScrollableNoiseSuppressor(boolean simple, boolean allowNoiseSuppress) {
+        this(simple, allowNoiseSuppress, false, PatataSurfaceType.GENERIC);
+    }
+
+    private DownscaleScrollableNoiseSuppressor(boolean simple, boolean allowNoiseSuppress, boolean adaptiveCapture, PatataSurfaceType surfaceType) {
         isLiquidGlassEnabled = LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS);
         simpleMode = simple;
-        k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 8; // 1
+        this.adaptiveCapture = adaptiveCapture;
+        this.surfaceType = surfaceType;
+        if (adaptiveCapture) {
+            PatataCapturePolicy.Decision decision = PatataCapturePolicy.resolve(surfaceType, 0, 0);
+            this.lastDecision = decision;
+            this.allowNoiseSuppress = decision.allowNoiseSuppress;
+            this.k = decision.scaleK;
+        } else {
+            this.allowNoiseSuppress = allowNoiseSuppress;
+            this.k = isLiquidGlassEnabled || allowNoiseSuppress ? 1 : 8; // 1
+        }
 
-        this.allowNoiseSuppress = allowNoiseSuppress;
         resultRenderNodes = new RenderNode[isLiquidGlassEnabled || !simpleMode ? 2 : 1];
         for (int a = 0; a < resultRenderNodes.length; a++) {
             resultRenderNodes[a] = new RenderNode(null);
@@ -159,17 +182,23 @@ public class DownscaleScrollableNoiseSuppressor {
 
         long lastHash;
 
-        public void invalidateRenderNodes(RenderNode renderNode) {
-            final int originalWidth = renderNode.getWidth();
-            final int originalHeight = renderNode.getHeight();
-            final int downsampledWidth = Math.round((float) originalWidth * k / scaleX);
-            final int downsampledHeight = Math.round((float) originalHeight * k / scaleY);
+        public void invalidateRenderNodes(RenderNode renderNode, int inputScale) {
+            final int physicalWidth = renderNode.getWidth();
+            final int physicalHeight = renderNode.getHeight();
+            if (physicalWidth <= 0 || physicalHeight <= 0) {
+                return;
+            }
+            final int safeInputScale = Math.max(1, inputScale);
+            final int logicalWidth = physicalWidth * safeInputScale;
+            final int logicalHeight = physicalHeight * safeInputScale;
+            final int downsampledWidth = Math.max(1, Math.round((float) logicalWidth / scaleX));
+            final int downsampledHeight = Math.max(1, Math.round((float) logicalHeight / scaleY));
 
-            final float scaleX = (float) downsampledWidth / originalWidth;
-            final float scaleY = (float) downsampledHeight / originalHeight;
+            final float scaleDownX = (float) downsampledWidth / physicalWidth;
+            final float scaleDownY = (float) downsampledHeight / physicalHeight;
 
-            final float scaleRevX = (float) originalWidth * k / downsampledWidth;
-            final float scaleRevY = (float) originalHeight * k / downsampledHeight;
+            final float scaleRevX = (float) logicalWidth / downsampledWidth;
+            final float scaleRevY = (float) logicalHeight / downsampledHeight;
 
             Canvas canvas;
 
@@ -177,8 +206,9 @@ public class DownscaleScrollableNoiseSuppressor {
             hash = MediaDataController.calcHash(hash, renderNode.getUniqueId());
             hash = MediaDataController.calcHash(hash, downsampledWidth);
             hash = MediaDataController.calcHash(hash, downsampledHeight);
-            hash = MediaDataController.calcHash(hash, originalWidth);
-            hash = MediaDataController.calcHash(hash, originalHeight);
+            hash = MediaDataController.calcHash(hash, physicalWidth);
+            hash = MediaDataController.calcHash(hash, physicalHeight);
+            hash = MediaDataController.calcHash(hash, safeInputScale);
 
             boolean ignoreHashCheck = !renderNodeOriginalWithOffset.hasDisplayList()
                 || !renderNodeDownsampled[0].hasDisplayList();
@@ -195,16 +225,10 @@ public class DownscaleScrollableNoiseSuppressor {
             }
             lastHash = hash;
 
-            renderNodeOriginalWithOffset.setPosition(0, 0, originalWidth, originalHeight);
-            canvas = renderNodeOriginalWithOffset.beginRecording(originalWidth, originalHeight);
+            renderNodeOriginalWithOffset.setPosition(0, 0, physicalWidth, physicalHeight);
+            canvas = renderNodeOriginalWithOffset.beginRecording(physicalWidth, physicalHeight);
             canvas.drawRenderNode(renderNode);
             renderNodeOriginalWithOffset.endRecording();
-
-            renderNodeDownsampled[0].setPosition(0, 0, downsampledWidth, downsampledHeight);
-            canvas = renderNodeDownsampled[0].beginRecording(downsampledWidth, downsampledHeight);
-            canvas.scale(scaleX, scaleY);
-            canvas.drawRenderNode(renderNodeOriginalWithOffset);
-            renderNodeDownsampled[0].endRecording();
 
             for (int a = 0; a < renderNodeDownsampled.length; a++) {
                 renderNodeDownsampled[a].setPosition(0, 0, downsampledWidth, downsampledHeight);
@@ -212,7 +236,7 @@ public class DownscaleScrollableNoiseSuppressor {
                 if (a > 0) {
                     canvas.drawRenderNode(renderNodeDownsampled[0]);
                 } else {
-                    canvas.scale(scaleX, scaleY);
+                    canvas.scale(scaleDownX, scaleDownY);
                     canvas.drawRenderNode(renderNodeOriginalWithOffset);
                 }
                 renderNodeDownsampled[a].endRecording();
@@ -223,8 +247,8 @@ public class DownscaleScrollableNoiseSuppressor {
                     renderNodeDownsampled[a].setPivotX(0);
                     renderNodeDownsampled[a].setPivotY(0);
                 } else {
-                    renderNodeRestored[a].setPosition(0, 0, originalWidth, originalHeight);
-                    canvas = renderNodeRestored[a].beginRecording(originalWidth, originalHeight);
+                    renderNodeRestored[a].setPosition(0, 0, logicalWidth, logicalHeight);
+                    canvas = renderNodeRestored[a].beginRecording(logicalWidth, logicalHeight);
                     canvas.scale(scaleRevX, scaleRevY);
                     canvas.drawRenderNode(renderNodeDownsampled[a]);
                     renderNodeRestored[a].endRecording();
@@ -237,13 +261,14 @@ public class DownscaleScrollableNoiseSuppressor {
             this.scaleY = scaleY;
         }
 
-        public void onScrolled(float dx, float dy) {
+        public void onScrolled(float dx, float dy, int inputScale) {
             scrollX = scaleX >= 2 ? ((scrollX + dx) % scaleX) : 0;
             scrollY = scaleY >= 2 ? ((scrollY + dy) % scaleY) : 0;
 
             if (allowNoiseSuppress) {
-                renderNodeOriginalWithOffset.setTranslationX(scrollX);
-                renderNodeOriginalWithOffset.setTranslationY(scrollY);
+                final float invScale = 1f / Math.max(1, inputScale);
+                renderNodeOriginalWithOffset.setTranslationX(scrollX * invScale);
+                renderNodeOriginalWithOffset.setTranslationY(scrollY * invScale);
 
                 for (RenderNode renderNode : renderNodeRestored) {
                     renderNode.setTranslationX(-scrollX);
@@ -280,9 +305,11 @@ public class DownscaleScrollableNoiseSuppressor {
     public void onScrolled(float dx, float dy) {
         for (int a = 0; a < rectRenderNodesCount; a++) {
             final SourcePart sourcePart = rectRenderNodes.get(a);
-            sourcePart.renderNodesForBlur.onScrolled(dx, dy);
             if (sourcePart.renderNodesForGlass != null) {
-                sourcePart.renderNodesForGlass.onScrolled(dx, dy);
+                sourcePart.renderNodesForGlass.onScrolled(dx, dy, k);
+                sourcePart.renderNodesForBlur.onScrolled(dx, dy, 1);
+            } else {
+                sourcePart.renderNodesForBlur.onScrolled(dx, dy, k);
             }
         }
     }
@@ -366,6 +393,17 @@ public class DownscaleScrollableNoiseSuppressor {
     private final Blur3HashImpl builder = new Blur3HashImpl();
 
     public boolean invalidateResultRenderNodes(IBlur3Capture capture, int width, int height) {
+        if (adaptiveCapture) {
+            final PatataCapturePolicy.Decision decision = PatataCapturePolicy.resolve(surfaceType, width, height);
+            lastDecision = decision;
+            if (k != decision.scaleK || allowNoiseSuppress != decision.allowNoiseSuppress) {
+                k = decision.scaleK;
+                allowNoiseSuppress = decision.allowNoiseSuppress;
+                for (int a = 0; a < rectRenderNodesCount; a++) {
+                    rectRenderNodes.get(a).lastHash = 0;
+                }
+            }
+        }
         int updatedCount = 0;
         for (int a = 0; a < rectRenderNodesCount; a++) {
             final SourcePart sourcePart = rectRenderNodes.get(a);
@@ -409,8 +447,13 @@ public class DownscaleScrollableNoiseSuppressor {
         private SourcePart() {
             if (isLiquidGlassEnabled) {
                 renderNodesForGlass = new DownscaledRenderNode("glass", 0, true);
-                renderNodesForGlass.setScale(4, 4);
-                renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f), RenderNodeEffects.getSaturationX3RenderEffect());
+                if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()) {
+                    renderNodesForGlass.setScale(2, 2);
+                    renderNodesForGlass.setPrimaryEffectBlur(0f);
+                } else {
+                    renderNodesForGlass.setScale(4, 4);
+                    renderNodesForGlass.setPrimaryEffectBlur(dpf2(6f), RenderNodeEffects.getSaturationX3RenderEffect());
+                }
                 renderNodesForBlur = new DownscaledRenderNode("blur", 0);
                 renderNodesForBlur.setScale(8, 8);
                 renderNodesForBlur.setPrimaryEffectBlur(dpf2(40 - 1.66f));
@@ -438,20 +481,20 @@ public class DownscaleScrollableNoiseSuppressor {
 
         public void invalidate() {
             if (renderNodesForGlass != null) {
-                renderNodesForGlass.invalidateRenderNodes(renderNode);
-                renderNodesForBlur.invalidateRenderNodes(renderNodesForGlass.renderNodeRestored[0]);
+                renderNodesForGlass.invalidateRenderNodes(renderNode, k);
+                renderNodesForBlur.invalidateRenderNodes(renderNodesForGlass.renderNodeRestored[0], 1);
             } else {
-                renderNodesForBlur.invalidateRenderNodes(renderNode);
+                renderNodesForBlur.invalidateRenderNodes(renderNode, k);
             }
         }
     }
 
     private static int roundDown(float value, int N) {
-        return Math.round(value - value % N);
+        return (int) (Math.floor(value / N) * N);
     }
 
     public static int roundUp(float value, int N) {
-        return Math.round(value + (N - value % N));
+        return (int) (Math.ceil(value / N) * N);
     }
 
 
@@ -501,8 +544,12 @@ public class DownscaleScrollableNoiseSuppressor {
         recordingPos = rectF;
         recordingIndex = index;
 
-        final int width = rectF.width() / k;
-        final int height = rectF.height() / k;
+        final int width = Math.max(1, rectF.width() / k);
+        final int height = Math.max(1, rectF.height() / k);
+
+        if (PatataGlassDiagnostics.isEnabled() && lastDecision != null) {
+            PatataGlassDiagnostics.recordCapture(surfaceType, lastDecision, rectF.width(), rectF.height(), width, height);
+        }
 
         sourcePart.renderNode.setPosition(0, 0, width, height);
         RecordingCanvas c = sourcePart.renderNode.beginRecording(width, height);

@@ -5,10 +5,10 @@
 
 **PatataGram** es un cliente Android independiente y de código abierto basado en **Telegram para Android (`13.0.2`)**, enfocado en la personalización visual, traducción integrada, historial local de mensajes eliminados, herramientas de privacidad y control de energía.
 
-- **Versión actual de PatataGram:** `1.2.2`
+- **Versión actual de PatataGram:** `1.2.3` (*Update System Preview*)
 - **Creador:** `Ishigami` (`@ishigami98`)
-- **Estado del proyecto:** En desarrollo activo (versión `1.2.2` preparada en código fuente, pendiente de compilación `Release` y publicación manual en GitHub Releases)
-- **Proyecto base:** Telegram para Android `13.0.2` (`versionCode` base `7177`, `afat` `71779`, `bundleAfat` `71771`)
+- **Estado del proyecto:** En desarrollo activo (versión `1.2.3 — Update System Preview` preparada en código fuente, pendiente de compilación `Release` y publicación manual en GitHub Releases)
+- **Proyecto base:** Telegram para Android `13.0.2` (`versionCode` base `7178`, `afat` `71789`, `bundleAfat` `71781`)
 - **Identificador de paquete (Release):** `org.telegram.messenger.patatagram`
 - **Repositorio oficial:** <https://github.com/ishigami98/PatataGram>
 - **Historial de cambios:** [CHANGELOG.md](CHANGELOG.md)
@@ -26,7 +26,9 @@
 - **Traducción manual y continua:** Diálogo `PatataTranslateAlert` y barra continua `PatataContinuousTranslateController` con selección de idioma, proveedor configurable (`google_web` / `telegram_native`), **modos de visualización** (*solo traducción* o *traducción + original*) y bandera del idioma original detectado.
 - **Historial de mensajes eliminados en dos etapas y conservación multimedia:** Base de datos SQLite local (`PatataDeletedMessagesDatabase`), conservación física de archivos multimedia compatibles en `patata_deleted_media/`, visor dedicado (`PatataDeletedMessagesActivity`), conservación del contenido original en el chat con etiqueta compacta `🗑️ Eliminado`, eliminación local permanente en segunda etapa con confirmación y protección de archivos compartidos.
 - **Controlador de usuarios bloqueados (`PatataBlockedUsersController`):** Opción para ocultar mensajes de usuarios bloqueados en grupos.
-- **Opciones de privacidad y reproducción:** Convertir notas de voz a música, permitir copia/reenvío, habilitar capturas de pantalla y opciones de modo fantasma (*ocultar escribiendo*, *ocultar vistas en historias*, *ocultar estado en línea*).
+- **Liquid Glass y estilos visuales (`PatataLiquidGlassEngine` / `PatataDesignStyleActivity`):** Sistema de cuatro perfiles ópticos adaptativos (`FOCAL_LENS`, `FLOATING_CONTROL`, `FROSTED_CHROME`, `CONTENT_FROST`) con aislamiento entre los modos **Liquid Glass**, **Blur** y **Color sólido**, soporte de fondo global con editor (`PatataWallpaperEditorActivity`) y selector inteligente de galerías OEM (`PatataGalleryPicker`).
+- **Actualizador integrado in-app (`PatataUpdateManager` / `PatataUpdateDialog`):** Consulta GitHub Releases, muestra notas Markdown seguras con imágenes promocionales opcionales en un diálogo Frosted Glass, descarga con barra de progreso y cancelación segura, verifica HTTPS, tamaño, SHA-256, `packageName`, `minSdk`, anti-downgrade y certificado de firma, e invoca el instalador nativo mediante `FileProvider` *(funcionalidad en vista previa; pendiente de prueba física de extremo a extremo entre dos versiones instaladas)*.
+- **Opciones de privacidad y reproducción:** Convertir notas de voz a música, permitir copia/reenvío, habilitar capturas de pantalla, ocultar historias/chats archivados independientemente y opciones de modo fantasma (*ocultar escribiendo*, *ocultar vistas en historias*, *ocultar estado en línea*).
 
 ## Características en desarrollo / experimentales
 
@@ -68,11 +70,15 @@ Capturas reales de **PatataGram** (compilación `Release`):
 
 ---
 
-## Novedades de la versión 1.2.2
+## Novedades de la versión 1.2.3 — Update System Preview
 
-- **Efecto global de nieve navideña (`PatataSnowOverlayView`):** nieve animada por toda la aplicación con modos *Automático* (del 8 de diciembre al 2 de enero), *Siempre activada* y *Desactivada*, optimizada para pausarse en segundo plano y respetar ahorro de energía y animaciones reducidas.
-- **Mensajes eliminados mejorados:** conservación íntegra del contenido original en la burbuja (texto y multimedia disponible) junto a la etiqueta compacta `🗑️ Eliminado`, manteniendo la eliminación definitiva local en dos etapas.
-- **Correcciones de estabilidad:** limpieza segura de cabeceras de fecha y filtros en `ChatActivity`, prevención de borrado de mensajes vecinos y mejoras de reciclado en `ChatMessageCell`.
+- **Actualizador integrado in-app (Vista previa):** diálogo modal Frosted Glass (`PatataUpdateDialog`), notas de versión Markdown seguras (`PatataReleaseNotesParser`), descarga con progreso real y cancelación segura, validación de redirecciones HTTPS/SHA-256/firma y apertura del instalador oficial de Android mediante `FileProvider`.
+- **Liquid Glass unificado y estabilización visual:** perfiles ópticos adaptativos (`FOCAL_LENS`, `FLOATING_CONTROL`, `FROSTED_CHROME`, `CONTENT_FROST`), material esmerilado neutro sin wallpaper en tema claro y oscuro, propagación a diálogos (`AlertDialog`), `BottomSheet`, `ActionBar` y submenús nativos, y separación estricta entre Liquid Glass, Blur y Color sólido.
+- **Editor de fondo global y selector inteligente de galerías (`PatataGalleryPicker`):** prioriza la galería nativa del fabricante (Samsung Gallery, Xiaomi Gallery, OPPO/OnePlus/Huawei/vivo/Motorola/Google Photos) con fallback automático a Files (`ACTION_OPEN_DOCUMENT`).
+- **Estabilidad y UX:** eliminada la solicitud automática de «Alertas en pantalla completa» al abrir/actualizar en Android 14+ (conservando intactas las llamadas entrantes VoIP), corregidos títulos superpuestos de `ActionBar` y franjas sólidas en submenús de Privacidad, Carpetas, Autodestrucción y Almacenamiento.
+
+> [!NOTE]
+> Esta versión tiene carácter de **vista previa** para el sistema de actualizaciones in-app. Su flujo completo entre dos versiones instaladas queda pendiente de validación física una vez publicada la Release `1.2.3` y una versión posterior.
 
 ---
 
@@ -86,12 +92,12 @@ Capturas reales de **PatataGram** (compilación `Release`):
 
 ## Instalación manual (GitHub Releases)
 
-Actualmente el APK `Release` de la versión `1.2.2` está **pendiente de publicación manual** en <https://github.com/ishigami98/PatataGram/releases>. Cuando el desarrollador publique el lanzamiento:
+Actualmente el APK `Release` de la versión `1.2.3` está **pendiente de publicación manual** en <https://github.com/ishigami98/PatataGram/releases>. Cuando el desarrollador publique el lanzamiento:
 
 1. Abre la sección **Releases** del repositorio oficial: <https://github.com/ishigami98/PatataGram/releases>.
-2. Descarga el `.apk` firmado de la versión correspondiente (`arm64-v8a`).
+2. Descarga el `.apk` firmado de la versión correspondiente (`PatataGram-1.2.3.apk`, `arm64-v8a`).
 3. Habilita la instalación desde orígenes desconocidos para tu navegador o gestor de archivos.
-4. Abre el `.apk` y completa la instalación (si actualizas desde `1.2.1` Release oficial de PatataGram, se instala directamente encima conservando tus datos).
+4. Abre el `.apk` y completa la instalación (si actualizas desde `1.2.2` Release oficial de PatataGram, se instala directamente encima conservando tus datos).
 
 > [!WARNING]
 > - El paquete de Release es `org.telegram.messenger.patatagram` y el de Debug es `org.telegram.messenger.patatagram.debug`.

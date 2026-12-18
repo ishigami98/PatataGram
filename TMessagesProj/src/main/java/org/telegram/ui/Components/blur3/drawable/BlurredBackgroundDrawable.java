@@ -199,6 +199,12 @@ public abstract class BlurredBackgroundDrawable extends Drawable {
         return this;
     }
 
+    public BlurredBackgroundDrawable setSurfacePreset(
+            @androidx.annotation.Nullable org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset preset
+    ) {
+        return this;
+    }
+
     private int outsetX, outsetY;
 
     public BlurredBackgroundDrawable setOutset(int dx, int dy) {

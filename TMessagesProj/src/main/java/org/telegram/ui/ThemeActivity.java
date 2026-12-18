@@ -454,6 +454,11 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
         }
     }
 
+    private final org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper patataSectionGlassHelper =
+            new org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper(
+                    org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.SETTINGS_PANEL)
+                    .setFrostedBlurMode(true);
+
     public ThemeActivity(int type) {
         super();
         currentType = type;
@@ -1090,18 +1095,64 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
         listAdapter = new ListAdapter(context);
 
-        FrameLayout frameLayout = new FrameLayout(context);
-        frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        actionBar.setAddToContainer(false);
+        actionBar.setOccupyStatusBar(true);
+        actionBar.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        actionBar.setCastShadows(false);
+
+        FrameLayout frameLayout = new FrameLayout(context) {
+            @Override
+            protected void dispatchDraw(android.graphics.Canvas canvas) {
+                if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
+                    org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                            canvas, getMeasuredWidth(), getMeasuredHeight(), Theme.getColor(Theme.key_windowBackgroundGray)
+                    );
+                }
+                patataSectionGlassHelper.beginFrame(
+                        getMeasuredWidth(), getMeasuredHeight(), Theme.getColor(Theme.key_windowBackgroundGray), 0f, 0f
+                );
+                super.dispatchDraw(canvas);
+            }
+        };
+        frameLayout.setBackgroundColor(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                ? android.graphics.Color.TRANSPARENT
+                : Theme.getColor(Theme.key_windowBackgroundGray));
         fragmentView = frameLayout;
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        listView.setSections(
+                view -> !(view instanceof TextInfoPrivacyCell
+                        || view instanceof ShadowSectionCell
+                        || view instanceof org.telegram.ui.FiltersSetupActivity.HintInnerCell
+                        || view instanceof org.telegram.ui.Cells.GraySectionCell
+                        || view instanceof org.telegram.ui.Cells.CollapseTextCell)
+                        && !java.util.Objects.equals(view.getTag(), RecyclerListView.TAG_NOT_SECTION),
+                AndroidUtilities.dp(12),
+                AndroidUtilities.dp(16),
+                (c, rect, topRadius, bottomRadius, alpha) ->
+                        patataSectionGlassHelper.drawSection(c, rect, topRadius, bottomRadius, alpha, listView, getResourceProvider()),
+                false
+        );
+        listView.setPadding(0, AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + AndroidUtilities.dp(12), 0, AndroidUtilities.navigationBarHeight);
+        listView.setClipToPadding(false);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
         listView.setAdapter(listAdapter);
         ((DefaultItemAnimator) listView.getItemAnimator()).setDelayAnimations(false);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        actionBar.setAdaptiveBackground(listView);
+        frameLayout.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        actionBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or2, ob) -> {
+            org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.applyOverlayActionBarPadding(
+                    listView, actionBar, AndroidUtilities.statusBarHeight, listView.getPaddingBottom()
+            );
+        });
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(frameLayout, (v, insets) -> {
+            final androidx.core.graphics.Insets sys = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+            org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.applyOverlayActionBarPadding(
+                    listView, actionBar, sys.top, sys.bottom
+            );
+            return insets;
+        });
         listView.setOnItemClickListener((view, position, x, y) -> {
             if (position == enableAnimationsRow) {
                 SharedPreferences preferences = MessagesController.getGlobalMainSettings();
@@ -1518,7 +1569,7 @@ public class ThemeActivity extends BaseFragment implements NotificationCenter.No
 
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
-        listView.setPadding(0, 0, 0, bottom);
+        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.applyOverlayActionBarPadding(listView, actionBar, top, bottom);
         listView.setClipToPadding(false);
     }
 

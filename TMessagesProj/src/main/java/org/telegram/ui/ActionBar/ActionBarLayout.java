@@ -1353,6 +1353,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerViewBack.setTranslationX(0);
         containerView.setLayerType(LAYER_TYPE_NONE, null);
         setInnerTranslationX(0);
+        if (currentActionBar != null) {
+            if (!inActionMode) {
+                currentActionBar.setVisibility(VISIBLE);
+            }
+            currentActionBar.clearStaleTitleAnimation();
+        }
     }
 
     private void prepareForMoving() {
@@ -2461,6 +2467,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerViewBack.setVisibility(View.INVISIBLE);
         containerViewBack.setTranslationY(0);
         bringChildToFront(containerView);
+        if (currentActionBar != null) {
+            if (!inActionMode) {
+                currentActionBar.setVisibility(VISIBLE);
+            }
+            currentActionBar.clearStaleTitleAnimation();
+        }
         if (sheetContainer != null) {
             bringChildToFront(sheetContainer);
         }
@@ -3402,10 +3414,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         attached = true;
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().addListener(patataWallpaperListener);
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().removeListener(patataWallpaperListener);
         super.onDetachedFromWindow();
         attached = false;
     }
@@ -3599,4 +3613,15 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
         return WindowInsetsCompat.CONSUMED;
     }
+
+    private final org.telegram.messenger.patatagram.PatataHomeWallpaperManager.Listener patataWallpaperListener = () -> {
+        if (currentActionBar != null) {
+            currentActionBar.clearStaleTitleAnimation();
+            currentActionBar.invalidate();
+        }
+        if (containerView != null) {
+            containerView.invalidate();
+        }
+        invalidate();
+    };
 }

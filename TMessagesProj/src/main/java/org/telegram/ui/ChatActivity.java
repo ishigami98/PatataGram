@@ -375,8 +375,10 @@ public class ChatActivity extends BaseFragment implements
         ChatActivityInterface,
         FloatingDebugProvider,
         InstantCameraView.Delegate,
-        FactorAnimator.Target
+        FactorAnimator.Target,
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.Listener
 {
+    private org.telegram.messenger.patatagram.PatataWallpaperMotionHelper patataWallpaperMotionHelper;
     private final static boolean PULL_DOWN_BACK_FRAGMENT = false;
     private final static boolean DISABLE_PROGRESS_VIEW = true;
     private final static int SKELETON_DISAPPEAR_MS = 200;
@@ -2670,7 +2672,7 @@ public class ChatActivity extends BaseFragment implements
 
         navbarContentSourceWallpaper = new BlurredBackgroundSourceWrapped();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled()) {
-            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
+            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor(org.telegram.messenger.patatagram.glass.PatataSurfaceType.CHAT_LIST);
 
             recommendedAdditionalSizeY = Math.max(0, dp(48) - Math.min(AndroidUtilities.navigationBarHeight, AndroidUtilities.statusBarHeight));
 
@@ -2707,6 +2709,7 @@ public class ChatActivity extends BaseFragment implements
         navbarContentDrawableFactory.setLinkedViewsRef(glassAttachedViews);
         glassBackgroundDrawableFactory.setLinkedViewsRef(glassAttachedViews);
         glassBackgroundDrawableFactoryFrosted.setLinkedViewsRef(glassAttachedViews);
+        scrimBlur3Factory.setLiquidGlassEffectAllowed(LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS));
         scrimBlur3Factory.setLinkedViewsRef(new ReferenceList<>());
 
         navbarContentDrawableFactory.setLinkedDrawablesRef(glassAttachedDrawables);
@@ -2719,6 +2722,8 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public boolean onFragmentCreate() {
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().addListener(this);
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().ensureLoadedAsync();
         final long chatId = arguments.getLong("chat_id", 0);
         final long userId = arguments.getLong("user_id", 0);
         final int encId = arguments.getInt("enc_id", 0);
@@ -3406,6 +3411,10 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().removeListener(this);
+        if (patataWallpaperMotionHelper != null) {
+            patataWallpaperMotionHelper.stop();
+        }
         super.onFragmentDestroy();
         org.telegram.messenger.patatagram.translation.PatataContinuousTranslateController.getInstance().cancelDialogTasks(currentAccount, getDialogId());
         if (messageMetricsView != null) {
@@ -3625,6 +3634,9 @@ public class ChatActivity extends BaseFragment implements
         blurredBackgroundColorProvider = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_chat_messagePanelBackground) {
             @Override
             public int getBackgroundColor() {
+                if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()) {
+                    return super.getBackgroundColor();
+                }
                 if (!BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate)) {
                     return ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_messagePanelBackground), 255);
                 }
@@ -3639,6 +3651,9 @@ public class ChatActivity extends BaseFragment implements
         blurredBackgroundColorProviderWhite = new BlurredBackgroundColorProviderThemed(themeDelegate, Theme.key_windowBackgroundWhite) {
             @Override
             public int getBackgroundColor() {
+                if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()) {
+                    return super.getBackgroundColor();
+                }
                 if (!BlurredBackgroundProviderImpl.checkBlurEnabled(currentAccount, themeDelegate)) {
                     return ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 255);
                 }
@@ -4653,9 +4668,11 @@ public class ChatActivity extends BaseFragment implements
         chatInputViewsContainer.setClipChildren(false);
         chatInputViewsContainer.setWindowInsetsProvider(windowInsetsStateHolder);
         chatInputViewsContainer.setInputIslandBubbleDrawable(
-            glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+            glassBackgroundDrawableFactory.create(chatInputViewsContainer, blurredBackgroundColorProvider)
+                .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.NAVIGATION));
         chatInputViewsContainer.setUnderKeyboardBackgroundDrawable(
-            glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, blurredBackgroundColorProvider));
+            glassBackgroundDrawableFactoryFrosted.create(chatInputViewsContainer, blurredBackgroundColorProvider)
+                .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.EMOJI_PANEL));
 
 
         chatInputBubbleContainer = chatInputViewsContainer.getInputIslandBubbleContainer();
@@ -9010,6 +9027,7 @@ public class ChatActivity extends BaseFragment implements
         checkUi_topPanelLayoutWidth();
         topPanelLayout.setBlurredBackground(glassBackgroundDrawableFactory.create(topPanelLayout)
             .setColorProvider(BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate))
+            .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.NAVIGATION)
             .setRadius(dp(18))
             .setPadding(dp(7)));
 
@@ -10338,6 +10356,12 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         final ActionBarMenu actionMode = actionBar.createActionMode();
+        if (org.telegram.ui.Components.liquidglass.LiquidGlassBar.isSupported()
+                && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
+                && glassBackgroundDrawableFactory != null) {
+            actionMode.setBackground(glassBackgroundDrawableFactory.create(actionMode,
+                    BlurredBackgroundProviderImpl.topPanelChatActivity(resourceProvider)).setRadius(0));
+        }
 
         LayoutTransition transition = new LayoutTransition();
         transition.setDuration(380);
@@ -10458,6 +10482,12 @@ public class ChatActivity extends BaseFragment implements
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
                 final ActionBarMenu actionMode = actionBar.createActionMode();
+        if (org.telegram.ui.Components.liquidglass.LiquidGlassBar.isSupported()
+                && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
+                && glassBackgroundDrawableFactory != null) {
+            actionMode.setBackground(glassBackgroundDrawableFactory.create(actionMode,
+                    BlurredBackgroundProviderImpl.topPanelChatActivity(resourceProvider)).setRadius(0));
+        }
                 View item = actionMode.getItem(tag_message);
                 if (item != null) {
                     getLocationInWindow(loc);
@@ -17222,6 +17252,7 @@ public class ChatActivity extends BaseFragment implements
 
         public ChatActivityFragmentView(Context context, INavigationLayout parentLayout) {
             super(context, parentLayout);
+            patataWallpaperMotionHelper = new org.telegram.messenger.patatagram.PatataWallpaperMotionHelper(this);
             adjustPanLayoutHelper = new AdjustPanLayoutHelper(this) {
 
                 @Override
@@ -27843,6 +27874,11 @@ public class ChatActivity extends BaseFragment implements
         if (isOpen) {
             checkShowBlur(false);
             openAnimationEnded = true;
+            invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_SCROLL | BLUR_INVALIDATE_FLAG_CLIP | BLUR_INVALIDATE_FLAG_POSITIONS);
+            if (contentView != null) {
+                contentView.invalidateBlur();
+                contentView.post(() -> invalidateMergedVisibleBlurredPositionsAndSources(BLUR_INVALIDATE_FLAG_SCROLL | BLUR_INVALIDATE_FLAG_CLIP | BLUR_INVALIDATE_FLAG_POSITIONS));
+            }
             getNotificationCenter().onAnimationFinish(transitionAnimationIndex);
             NotificationCenter.getGlobalInstance().onAnimationFinish(transitionAnimationGlobalIndex);
 //            if (Build.VERSION.SDK_INT >= 21) {
@@ -30322,6 +30358,9 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        if (patataWallpaperMotionHelper != null && (themeDelegate == null || (themeDelegate.getCurrentWallpaper() == null && themeDelegate.getCurrentTheme() == null && themeDelegate.backgroundDrawable == null))) {
+            patataWallpaperMotionHelper.startIfEnabled();
+        }
         checkShowBlur(false);
         activityResumeTime = System.currentTimeMillis();
         if (openImport && getSendMessagesHelper().getImportingHistory(dialog_id) != null) {
@@ -30536,6 +30575,9 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onPause() {
         super.onPause();
+        if (patataWallpaperMotionHelper != null) {
+            patataWallpaperMotionHelper.stop();
+        }
         scrolling = false;
         if (scrimPopupWindow != null) {
             scrimPopupWindow.setPauseNotifications(false);
@@ -33224,6 +33266,12 @@ public class ChatActivity extends BaseFragment implements
 
         createActionMode();
         final ActionBarMenu actionMode = actionBar.createActionMode();
+        if (org.telegram.ui.Components.liquidglass.LiquidGlassBar.isSupported()
+                && LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS)
+                && glassBackgroundDrawableFactory != null) {
+            actionMode.setBackground(glassBackgroundDrawableFactory.create(actionMode,
+                    BlurredBackgroundProviderImpl.topPanelChatActivity(resourceProvider)).setRadius(0));
+        }
         actionMode.setItemVisibility(delete, View.VISIBLE);
         actionsButtonsLayout.bringToFront();
         bottomViewsVisibilityController.setViewVisible(MESSAGE_ACTION_CONTAINER, true, true);
@@ -45007,8 +45055,39 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    @Override
+    public void onHomeWallpaperUpdated() {
+        if (contentView == null || parentThemeDelegate != null) {
+            return;
+        }
+        final boolean hasCustomChatBg = themeDelegate != null && (themeDelegate.getCurrentWallpaper() != null || themeDelegate.getCurrentTheme() != null || themeDelegate.backgroundDrawable != null);
+        if (!hasCustomChatBg) {
+            if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
+                contentView.setBackgroundImage(
+                        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().createDrawable(
+                                getThemedColor(Theme.key_chat_wallpaper), patataWallpaperMotionHelper
+                        ),
+                        false
+                );
+            } else {
+                contentView.setBackgroundImage(Theme.getCachedWallpaper(), Theme.isWallpaperMotion());
+            }
+            org.telegram.messenger.patatagram.PatataWallpaperMotionHelper.sync(patataWallpaperMotionHelper, true);
+        }
+    }
+
     private void updateBackground() {
         if (contentView == null || parentThemeDelegate != null) {
+            return;
+        }
+        final boolean hasCustomChatBg = themeDelegate != null && (themeDelegate.getCurrentWallpaper() != null || themeDelegate.getCurrentTheme() != null || themeDelegate.backgroundDrawable != null);
+        if (!hasCustomChatBg && org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
+            contentView.setBackgroundImage(
+                    org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().createDrawable(
+                            getThemedColor(Theme.key_chat_wallpaper), patataWallpaperMotionHelper
+                    ),
+                    false
+            );
             return;
         }
         if (themeDelegate.backgroundDrawable != null && contentView.getBackgroundImage() != null) {
@@ -48016,7 +48095,7 @@ public class ChatActivity extends BaseFragment implements
             parentChatActivity.invalidateMergedVisibleBlurredPositionsAndSources(flags);
         }
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null || !org.telegram.messenger.patatagram.glass.PatataGlassConfig.isCaptureAndBlurEnabled()) {
             return;
         }
 
@@ -48028,7 +48107,7 @@ public class ChatActivity extends BaseFragment implements
     private int glassDrawablesPositionsCount;
 
     private void invalidateMergedVisibleBlurredPositionsAndSourcesImpl(int flags) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null || !org.telegram.messenger.patatagram.glass.PatataGlassConfig.isCaptureAndBlurEnabled()) {
             return;
         }
 

@@ -349,7 +349,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
         navbarContentDrawableFactory.setGlassEngine(glassEngine);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SharedConfig.chatBlurEnabled()) {
-            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
+            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor(org.telegram.messenger.patatagram.glass.PatataSurfaceType.ADMIN_LOG_LIST);
 
             glassBackgroundSourceFrostedRenderNode = new BlurredBackgroundSourceRenderNode(navbarContentSourceWallpaper);
             glassBackgroundSourceFrostedRenderNode.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
@@ -4351,7 +4351,7 @@ public class ChannelAdminLogActivity extends BaseFragment implements Notificatio
     }
 
     private void invalidateMergedVisibleBlurredPositionsAndSourcesImpl(int flags) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null || !org.telegram.messenger.patatagram.glass.PatataGlassConfig.isCaptureAndBlurEnabled()) {
             return;
         }
 

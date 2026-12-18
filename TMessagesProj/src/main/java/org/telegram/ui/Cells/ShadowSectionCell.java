@@ -104,6 +104,16 @@ public class ShadowSectionCell extends View {
     }
 
     @Override
+    public void setBackgroundColor(int color) {
+        if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                && color == Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)) {
+            super.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            return;
+        }
+        super.setBackgroundColor(color);
+    }
+
+    @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(size), MeasureSpec.EXACTLY));
     }

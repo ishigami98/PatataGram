@@ -1362,6 +1362,22 @@ public class ItemOptions {
         final android.graphics.Rect layoutPadding = lastLayout.getPadding();
         layoutBounds.set(layoutPadding.left, layoutPadding.top, layout.getMeasuredWidth() - layoutPadding.right, layout.getMeasuredHeight() - layoutPadding.bottom);
 
+        if (lastLayout != null
+                && !(lastLayout.getBackground() instanceof BlurredBackgroundDrawable)
+                && !(lastLayout.getBackground() instanceof org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable)
+                && (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                || org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignBlur())
+                && container != null && container.getWidth() > 0 && container.getHeight() > 0) {
+            final org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable menuGlassBg =
+                    new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(lastLayout, resourcesProvider);
+            menuGlassBg.setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.POPUP_MENU)
+                    .setFrostedBlurMode(true)
+                    .setCornerRadius(dp(12))
+                    .setSolidColorKey(Theme.key_actionBarDefaultSubmenuBackground);
+            menuGlassBg.getBackdrop().setSourceView(container);
+            lastLayout.setBackground(menuGlassBg);
+        }
+
         actionBarPopupWindow = new ActionBarPopupWindow(layout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT) {
             @Override
             public void dismiss() {
@@ -1498,7 +1514,9 @@ public class ItemOptions {
 
         if (blurForMenu && scrimBlur3SourceBitmap != null) {
             setGapBackgroundColor(Theme.multAlpha(Theme.getColor(Theme.key_actionBarDefaultSubmenuItem, resourcesProvider), 0.06f));
-            BlurredBackgroundDrawable bg = new BlurredBackgroundDrawableViewFactory(scrimBlur3SourceBitmap)
+            BlurredBackgroundDrawableViewFactory menuFactory = new BlurredBackgroundDrawableViewFactory(scrimBlur3SourceBitmap);
+            menuFactory.setLiquidGlassEffectAllowed(org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS));
+            BlurredBackgroundDrawable bg = menuFactory
                 .create(layout, true)
                 .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider))
                 .setPadding(dp(8))

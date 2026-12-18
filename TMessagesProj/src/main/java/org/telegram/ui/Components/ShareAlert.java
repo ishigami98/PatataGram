@@ -173,6 +173,8 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     private AnimatorSet[] shadowAnimation = new AnimatorSet[2];
     protected LongSparseArray<TLRPC.Dialog> selectedDialogs = new LongSparseArray<>();
     protected Map<TLRPC.Dialog, TLRPC.TL_forumTopic> selectedDialogTopics = new HashMap<>();
+    @androidx.annotation.Nullable
+    private org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataSheetGlass;
     private SwitchView switchView;
     private int containerViewTop = -1;
     private boolean fullyShown = false;
@@ -465,6 +467,16 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
         shadowDrawable = context.getResources().getDrawable(R.drawable.sheet_shadow_round).mutate();
         int backgroundColor = getThemedColor(behindKeyboardColorKey = Theme.key_dialogBackground);
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
+        if ((org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                || org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignBlur())
+                && fragment != null && fragment.getFragmentView() != null) {
+            patataSheetGlass = new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(containerView, resourcesProvider);
+            patataSheetGlass.setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.BOTTOM_SHEET)
+                    .setFrostedBlurMode(true)
+                    .setCornerRadii(dp(16), dp(16), 0f, 0f)
+                    .setSolidColorKey(Theme.key_dialogBackground);
+            patataSheetGlass.getBackdrop().setSourceView(fragment.getFragmentView());
+        }
 //        fixNavigationBar(backgroundColor);
         occupyNavigationBarWithoutKeyboard = true;
 
@@ -925,8 +937,13 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                     top = AndroidUtilities.lerp(top + systemInsets.top, -backgroundPaddingTop, pinAlpha = this.pinnedToTop.set(pinnedToTop));
                 }
 
-                shadowDrawable.setBounds(0, top, getMeasuredWidth(), height);
-                shadowDrawable.draw(canvas);
+                if (patataSheetGlass != null) {
+                    patataSheetGlass.setBounds(0, top + backgroundPaddingTop, getMeasuredWidth(), height);
+                    patataSheetGlass.draw(canvas);
+                } else {
+                    shadowDrawable.setBounds(0, top, getMeasuredWidth(), height);
+                    shadowDrawable.draw(canvas);
+                }
 
                 if (bulletinContainer2 != null) {
                     if (top <= systemInsets.top && bulletinContainer2.getChildCount() > 0) {

@@ -4,6 +4,7 @@ import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LiteMode;
+import org.telegram.messenger.patatagram.glass.PatataGlassConfig;
 import org.telegram.ui.ActionBar.Theme;
 
 public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundColorProvider {
@@ -11,14 +12,21 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     private final Theme.ResourcesProvider resourcesProvider;
     private final int backgroundColorId;
     private float alpha;
+    private final boolean useProfileAlpha;
 
     public BlurredBackgroundColorProviderThemed(Theme.ResourcesProvider resourcesProvider, int backgroundColorId) {
-        this(resourcesProvider, backgroundColorId, LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0.85f : 0.76f);
+        this.resourcesProvider = resourcesProvider;
+        this.backgroundColorId = backgroundColorId;
+        this.useProfileAlpha = true;
+        this.alpha = PatataGlassConfig.getTintAlpha(isDark());
+
+        updateColors();
     }
 
     public BlurredBackgroundColorProviderThemed(Theme.ResourcesProvider resourcesProvider, int backgroundColorId, float alpha) {
         this.resourcesProvider = resourcesProvider;
         this.backgroundColorId = backgroundColorId;
+        this.useProfileAlpha = false;
         this.alpha = alpha;
 
         updateColors();
@@ -37,8 +45,15 @@ public class BlurredBackgroundColorProviderThemed implements BlurredBackgroundCo
     }
 
     public void updateColors() {
-        final int color = Theme.getColor(backgroundColorId, resourcesProvider);
-        backgroundColor = Theme.multAlpha(color, alpha);
+        if (PatataGlassConfig.isDesignLiquidGlass()) {
+            backgroundColor = org.telegram.ui.Components.liquidglass.PatataLiquidGlassEngine.getNeutralSurfaceColor(isDark());
+        } else {
+            final int color = Theme.getColor(backgroundColorId, resourcesProvider);
+            if (useProfileAlpha) {
+                alpha = PatataGlassConfig.isDesignSolid() ? 1.0f : (PatataGlassConfig.isDesignBlur() ? 0.72f : PatataGlassConfig.getTintAlpha(isDark()));
+            }
+            backgroundColor = Theme.multAlpha(color, alpha);
+        }
 
         if (isDark()) {
             strokeColorTop = 0x28FFFFFF;

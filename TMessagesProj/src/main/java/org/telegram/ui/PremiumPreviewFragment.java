@@ -771,7 +771,23 @@ public class PremiumPreviewFragment extends BaseFragment implements Notification
         });
         listView.addEdgeEffectListener(() -> listView.postOnAnimation(this::blur3_InvalidateBlur));
         listView.setCaptureSectionsDecoratorAllowed(true);
-        listView.setSections(true);
+        final org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper premiumGlassHelper =
+                new org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper(
+                        org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.SETTINGS_PANEL
+                ).setFrostedBlurMode(true);
+        listView.setSections(
+                view -> !(view instanceof org.telegram.ui.Cells.TextInfoPrivacyCell
+                        || view instanceof org.telegram.ui.Cells.ShadowSectionCell
+                        || view instanceof FiltersSetupActivity.HintInnerCell
+                        || view instanceof org.telegram.ui.Cells.GraySectionCell
+                        || view instanceof org.telegram.ui.Cells.CollapseTextCell)
+                        && !java.util.Objects.equals(view.getTag(), RecyclerListView.TAG_NOT_SECTION),
+                dp(12),
+                dp(16),
+                (c, rect, topRadius, bottomRadius, alpha) ->
+                        premiumGlassHelper.drawSection(c, rect, topRadius, bottomRadius, alpha, listView, resourceProvider),
+                true
+        );
         listView.setClipToPadding(false);
         listView.setLayoutManager(layoutManager = new FillLastLinearLayoutManager(context, dp(68) + statusBarHeight - dp(16), listView));
         layoutManager.setFixedLastItemHeight();

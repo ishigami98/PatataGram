@@ -372,7 +372,11 @@ public class ActionBarPopupWindow extends PopupWindow {
         public void setBackgroundDrawable(Drawable drawable) {
             backgroundColor = Color.WHITE;
             backgroundDrawable = drawable;
-            if (backgroundDrawable != null) {
+            final boolean usingLiquidDrawable = getBackground() instanceof org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable
+                    || (getBackground() instanceof org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable
+                    && org.telegram.ui.Components.liquidglass.LiquidGlassBar.isSupported()
+                    && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS));
+            if (backgroundDrawable != null && !usingLiquidDrawable) {
                 backgroundDrawable.getPadding(bgPaddings);
             }
         }
@@ -464,7 +468,11 @@ public class ActionBarPopupWindow extends PopupWindow {
             if (swipeBackGravityBottom) {
                 setTranslationY(getMeasuredHeight() * (1f - backScaleY));
             }
-            if (backgroundDrawable != null) {
+            final boolean usingLiquidDrawable = getBackground() instanceof org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable
+                    || (getBackground() instanceof org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable
+                    && org.telegram.ui.Components.liquidglass.LiquidGlassBar.isSupported()
+                    && org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS));
+            if (backgroundDrawable != null && !usingLiquidDrawable) {
                 int start = gapStartY - (scrollView == null ? 0 : scrollView.getScrollY());
                 int end = gapEndY - (scrollView == null ? 0 : scrollView.getScrollY());
                 boolean hasGap = false;
@@ -1117,8 +1125,13 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         public GapView(Context context, int color, int shadowColor) {
             super(context);
-            this.shadowDrawable = Theme.getThemedDrawable(getContext(), R.drawable.greydivider, shadowColor);
-            setBackgroundColor(color);
+            if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle() == org.telegram.messenger.patatagram.PatataConfig.DESIGN_LIQUID_GLASS) {
+                this.shadowDrawable = null;
+                setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            } else {
+                this.shadowDrawable = Theme.getThemedDrawable(getContext(), R.drawable.greydivider, shadowColor);
+                setBackgroundColor(color);
+            }
         }
 
         public GapView(Context context, Theme.ResourcesProvider resourcesProvider, int colorKey) {
@@ -1126,12 +1139,28 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
 
         public void setColor(int color) {
-            setBackgroundColor(color);
+            if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle() == org.telegram.messenger.patatagram.PatataConfig.DESIGN_LIQUID_GLASS) {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT);
+            } else {
+                setBackgroundColor(color);
+            }
         }
+
+        private android.graphics.Paint patataDividerPaint;
 
         @Override
         protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
+            if (org.telegram.messenger.patatagram.PatataConfig.getDesignStyle() == org.telegram.messenger.patatagram.PatataConfig.DESIGN_LIQUID_GLASS) {
+                if (patataDividerPaint == null) {
+                    patataDividerPaint = new android.graphics.Paint();
+                    patataDividerPaint.setStrokeWidth(1f);
+                }
+                patataDividerPaint.setColor(Theme.isCurrentThemeDark() ? 0x1EFFFFFF : 0x18000000);
+                float y = getHeight() * 0.5f;
+                canvas.drawLine(0f, y, getWidth(), y, patataDividerPaint);
+                return;
+            }
             if (shadowDrawable != null) {
                 shadowDrawable.setBounds(0, 0, getWidth(), getHeight());
                 shadowDrawable.draw(canvas);

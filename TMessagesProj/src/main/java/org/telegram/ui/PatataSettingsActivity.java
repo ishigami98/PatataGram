@@ -3,6 +3,7 @@ package org.telegram.ui;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.PorterDuff;
@@ -27,11 +28,16 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.patatagram.PatataBackgroundManager;
 import org.telegram.messenger.patatagram.PatataBlockedUsersController;
 import org.telegram.messenger.patatagram.PatataConfig;
+import org.telegram.messenger.patatagram.PatataHomeWallpaperManager;
 import org.telegram.messenger.patatagram.deleted.PatataDeletedMessagesManager;
+import org.telegram.messenger.patatagram.glass.PatataGlassConfig;
+import org.telegram.messenger.patatagram.glass.PatataGlassProfile;
 import org.telegram.messenger.patatagram.theme.PatataMaterialYouHelper;
 import org.telegram.messenger.patatagram.transcription.PatataVoiceTranscriptionController;
 import org.telegram.messenger.patatagram.translation.PatataContinuousTranslateController;
 import org.telegram.messenger.patatagram.translation.PatataTranslationManager;
+import org.telegram.messenger.patatagram.updater.PatataUpdateInfo;
+import org.telegram.messenger.patatagram.updater.PatataUpdateManager;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -57,7 +63,7 @@ import java.util.Locale;
  * - Pantallas secundarias: cada categoría abre su propio sub-fragmento con animación nativa de Telegram,
  *   barra superior con título y botón Atrás, manteniendo intactas todas las opciones y preferencias.
  */
-public class PatataSettingsActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate {
+public class PatataSettingsActivity extends UniversalFragment implements NotificationCenter.NotificationCenterDelegate, PatataUpdateManager.Listener {
 
     public static final int SCREEN_MAIN = 0;
     public static final int SCREEN_APPEARANCE = 1;
@@ -66,6 +72,8 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
     public static final int SCREEN_PRIVACY = 4;
     public static final int SCREEN_BATTERY = 5;
     public static final int SCREEN_ABOUT = 6;
+    public static final int SCREEN_CHATS_MESSAGES = 7;
+    public static final int SCREEN_UPDATES = 8;
 
     // Identificadores de categorías en la pantalla principal
     private static final int ITEM_CATEGORY_APPEARANCE = 1001;
@@ -74,6 +82,8 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
     private static final int ITEM_CATEGORY_PRIVACY = 1004;
     private static final int ITEM_CATEGORY_BATTERY = 1005;
     private static final int ITEM_CATEGORY_ABOUT = 1006;
+    private static final int ITEM_CATEGORY_CHATS = 1007;
+    private static final int ITEM_CATEGORY_UPDATES = 1008;
 
     // Identificadores de opciones existentes conservados íntegramente
     private static final int ITEM_APPEARANCE_PALETTE = 1;
@@ -127,8 +137,23 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
     private static final int ITEM_GHOST_HIDE_STORY_VIEWS = 64;
     private static final int ITEM_GHOST_HIDE_ONLINE = 65;
 
-    private static final int ITEM_LIQUID_GLASS = 70;
+    private static final int ITEM_DESIGN_STYLE = 70;
     private static final int ITEM_SNOW_MODE = 71;
+    private static final int ITEM_HIDE_STORIES = 72;
+    private static final int ITEM_HIDE_ARCHIVED = 73;
+
+    private static final int ITEM_UPDATE_INSTALLED = 80;
+    private static final int ITEM_UPDATE_AVAILABLE = 81;
+    private static final int ITEM_UPDATE_STATUS = 82;
+    private static final int ITEM_UPDATE_CHECK = 83;
+    private static final int ITEM_UPDATE_ACTION = 84;
+    private static final int ITEM_UPDATE_CANCEL = 85;
+    private static final int ITEM_HOME_WALLPAPER_CHOOSE = 86;
+    private static final int ITEM_HOME_WALLPAPER_MODE = 87;
+    private static final int ITEM_HOME_WALLPAPER_RESET = 89;
+    private static final int ITEM_HOME_WALLPAPER_EDIT = 90;
+
+    private static final int REQ_CODE_HOME_WALLPAPER = 9012;
 
     private final int screenType;
     private boolean isApplyingThemeManually;
@@ -146,19 +171,57 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
     @Override
     public boolean onFragmentCreate() {
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
+        if (screenType == SCREEN_UPDATES || screenType == SCREEN_MAIN) {
+            PatataUpdateManager.getInstance().addListener(this);
+        }
         return super.onFragmentCreate();
     }
 
     @Override
     public void onFragmentDestroy() {
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
+        PatataUpdateManager.getInstance().removeListener(this);
+        if (activeUpdateDialog != null && activeUpdateDialog.isShowing()) {
+            activeUpdateDialog.dismiss();
+        }
+        activeUpdateDialog = null;
         super.onFragmentDestroy();
+    }
+
+    @androidx.annotation.Nullable
+    private org.telegram.messenger.patatagram.ui.PatataUpdateDialog activeUpdateDialog;
+    private boolean pendingOpenModalAfterCheck = false;
+
+    private void showUpdateModalIfPossible() {
+        if (getParentActivity() == null) {
+            return;
+        }
+        if (activeUpdateDialog != null && activeUpdateDialog.isShowing()) {
+            return;
+        }
+        activeUpdateDialog = new org.telegram.messenger.patatagram.ui.PatataUpdateDialog(getParentActivity());
+        activeUpdateDialog.show();
+    }
+
+    @Override
+    public void onUpdateStateChanged(@androidx.annotation.NonNull PatataUpdateManager.State state) {
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(true);
+        }
+        if (state != PatataUpdateManager.State.CHECKING && pendingOpenModalAfterCheck) {
+            pendingOpenModalAfterCheck = false;
+            if (screenType == SCREEN_UPDATES && (state == PatataUpdateManager.State.UPDATE_AVAILABLE
+                    || state == PatataUpdateManager.State.READY_TO_INSTALL
+                    || state == PatataUpdateManager.State.ERROR)) {
+                showUpdateModalIfPossible();
+            }
+        }
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        if (screenType == SCREEN_MAIN || screenType == SCREEN_PRIVACY) {
+        if (screenType == SCREEN_MAIN || screenType == SCREEN_CHATS_MESSAGES) {
             refreshDeletedMessagesCount();
         }
         if (listView != null && listView.adapter != null) {
@@ -182,6 +245,8 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
         switch (screenType) {
             case SCREEN_APPEARANCE:
                 return getString(R.string.PatataCategoryAppearanceTitle);
+            case SCREEN_CHATS_MESSAGES:
+                return getString(R.string.PatataCategoryChatsTitle);
             case SCREEN_TRANSLATION:
                 return getString(R.string.PatataCategoryTranslationTitle);
             case SCREEN_VOICE_TRANSCRIPTION:
@@ -192,6 +257,8 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                 return getString(R.string.PatataCategoryBatteryTitle);
             case SCREEN_ABOUT:
                 return getString(R.string.PatataCategoryAboutTitle);
+            case SCREEN_UPDATES:
+                return getString(R.string.PatataUpdatesTitle);
             case SCREEN_MAIN:
             default:
                 return getString(R.string.PatataSettingsTitle);
@@ -201,9 +268,8 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
     @Override
     public View createView(Context context) {
         super.createView(context);
-        listView.setSections();
+        applyPatataGlassSections();
         listView.setClipToPadding(false);
-        actionBar.setAdaptiveBackground(listView);
         if (screenType == SCREEN_MAIN && parentLayout != null && parentLayout.isRightLayout()) {
             actionBar.setBackButtonImage(R.drawable.ic_ab_close);
         } else {
@@ -217,7 +283,7 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                 }
             }
         });
-        if (screenType == SCREEN_MAIN || screenType == SCREEN_PRIVACY) {
+        if (screenType == SCREEN_MAIN || screenType == SCREEN_CHATS_MESSAGES) {
             refreshDeletedMessagesCount();
         }
         return fragmentView;
@@ -228,6 +294,9 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
         switch (screenType) {
             case SCREEN_APPEARANCE:
                 fillAppearanceItems(items);
+                break;
+            case SCREEN_CHATS_MESSAGES:
+                fillChatsMessagesItems(items);
                 break;
             case SCREEN_TRANSLATION:
                 fillTranslationItems(items);
@@ -244,6 +313,9 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
             case SCREEN_ABOUT:
                 fillAboutItems(items);
                 break;
+            case SCREEN_UPDATES:
+                fillUpdatesItems(items);
+                break;
             case SCREEN_MAIN:
             default:
                 fillMainCategoryItems(items);
@@ -256,15 +328,7 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
         final IconBackgroundColors identityIconColors = isDark
                 ? IconBackgroundColors.PATATA_TWILIGHT
                 : IconBackgroundColors.PATATA_COTTON_CANDY;
-        final int effectiveMode = Theme.getPatataEffectiveThemeMode();
-        final String activeThemeLabel;
-        if (effectiveMode == PatataConfig.THEME_MODE_MATERIAL_YOU) {
-            activeThemeLabel = getString(R.string.PatataThemeModeMaterialYou);
-        } else if (isDark) {
-            activeThemeLabel = getString(R.string.PatataThemeTwilight);
-        } else {
-            activeThemeLabel = getString(R.string.PatataThemeCottonCandy);
-        }
+        final String activeDesignLabel = getDesignStyleLabel();
         final boolean deepSleepEnabled = PatataConfig.isDeepSleepEnabled();
         final IconBackgroundColors batteryColors = deepSleepEnabled
                 ? IconBackgroundColors.GREEN
@@ -279,7 +343,16 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                 R.drawable.settings_chat,
                 getString(R.string.PatataCategoryAppearanceTitle),
                 getString(R.string.PatataCategoryAppearanceSub),
-                activeThemeLabel
+                activeDesignLabel
+        ));
+        items.add(PatataCategoryCell.Factory.of(
+                ITEM_CATEGORY_CHATS,
+                IconBackgroundColors.BLUE_LIGHT.top,
+                IconBackgroundColors.BLUE_LIGHT.bottom,
+                R.drawable.settings_folders,
+                getString(R.string.PatataCategoryChatsTitle),
+                getString(R.string.PatataCategoryChatsSub),
+                deletedMessagesCountCached > 0 ? String.valueOf(deletedMessagesCountCached) : null
         ));
         items.add(PatataCategoryCell.Factory.of(
                 ITEM_CATEGORY_TRANSLATION,
@@ -310,7 +383,7 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                 R.drawable.settings_privacy,
                 getString(R.string.PatataCategoryPrivacyTitle),
                 getString(R.string.PatataCategoryPrivacySub),
-                deletedMessagesCountCached > 0 ? String.valueOf(deletedMessagesCountCached) : null
+                null
         ));
         items.add(PatataCategoryCell.Factory.of(
                 ITEM_CATEGORY_BATTERY,
@@ -323,8 +396,17 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
         ));
         items.add(UItem.asShadow(null));
 
-        // Bloque 3: Información
+        // Bloque 3: Información y Actualizaciones
         items.add(UItem.asHeader(getString(R.string.PatataCategoriesSectionInfo)));
+        items.add(PatataCategoryCell.Factory.of(
+                ITEM_CATEGORY_UPDATES,
+                IconBackgroundColors.BLUE_DEEP.top,
+                IconBackgroundColors.BLUE_DEEP.bottom,
+                R.drawable.msg_download,
+                getString(R.string.PatataUpdatesTitle),
+                getString(R.string.PatataUpdatesSub),
+                getUpdatesSummaryBadge()
+        ));
         items.add(PatataCategoryCell.Factory.of(
                 ITEM_CATEGORY_ABOUT,
                 IconBackgroundColors.CYAN.top,
@@ -334,70 +416,19 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                 getString(R.string.PatataCategoryAboutSub),
                 "v" + PatataConfig.PATATA_VERSION_NAME
         ));
-        items.add(UItem.asCenterShadow(
-                PatataConfig.PROJECT_NAME + " v" + PatataConfig.PATATA_VERSION_NAME
-                        + " (" + PatataConfig.PATATA_VERSION_CODE + ") • " + PatataConfig.VISUAL_IDENTITY_NAME
-        ));
     }
 
     private void fillAppearanceItems(ArrayList<UItem> items) {
-        final boolean isDark = Theme.isCurrentThemeDark();
-        final IconBackgroundColors identityIconColors = isDark
-                ? IconBackgroundColors.PATATA_TWILIGHT
-                : IconBackgroundColors.PATATA_COTTON_CANDY;
-        final int configuredMode = PatataConfig.getThemeMode();
-        final int effectiveMode = Theme.getPatataEffectiveThemeMode();
-        final String activeThemeLabel;
-        if (effectiveMode == PatataConfig.THEME_MODE_MATERIAL_YOU) {
-            activeThemeLabel = getString(R.string.PatataThemeModeMaterialYou);
-        } else if (isDark) {
-            activeThemeLabel = getString(R.string.PatataThemeTwilight);
-        } else {
-            activeThemeLabel = getString(R.string.PatataThemeCottonCandy);
-        }
-
-        items.add(UItem.asHeader(getString(R.string.PatataSectionAppearance)));
+        items.add(UItem.asHeader(getString(R.string.PatataDesignStyleTitle)));
         items.add(SettingsActivity.SettingCell.Factory.of(
-                ITEM_APPEARANCE_PALETTE,
-                identityIconColors.top,
-                identityIconColors.bottom,
-                R.drawable.settings_premium,
-                getString(R.string.PatataAppearanceIdentity),
-                getString(R.string.PatataAppearanceIdentitySub),
-                activeThemeLabel
+                ITEM_DESIGN_STYLE,
+                IconBackgroundColors.PURPLE.top,
+                IconBackgroundColors.PURPLE.bottom,
+                R.drawable.settings_chat,
+                getString(R.string.PatataDesignStyleTitle),
+                getDesignStyleLabel()
         ));
-        items.add(UItem.asRadio2(
-                ITEM_MODE_SYSTEM,
-                getString(R.string.PatataThemeModeSystem),
-                getString(R.string.PatataThemeModeSystemSub)
-        ).setChecked(configuredMode == PatataConfig.THEME_MODE_SYSTEM));
-        items.add(UItem.asRadio2(
-                ITEM_MODE_TWILIGHT,
-                getString(R.string.PatataThemeModeTwilight),
-                getString(R.string.PatataThemeModeTwilightSub)
-        ).setChecked(configuredMode == PatataConfig.THEME_MODE_TWILIGHT));
-        items.add(UItem.asRadio2(
-                ITEM_MODE_COTTON_CANDY,
-                getString(R.string.PatataThemeModeCottonCandy),
-                getString(R.string.PatataThemeModeCottonCandySub)
-        ).setChecked(configuredMode == PatataConfig.THEME_MODE_COTTON_CANDY));
-        if (PatataMaterialYouHelper.isSupported()) {
-            items.add(UItem.asRadio2(
-                    ITEM_MODE_MATERIAL_YOU,
-                    getString(R.string.PatataThemeModeMaterialYou),
-                    getString(R.string.PatataThemeModeMaterialYouSub)
-            ).setChecked(configuredMode == PatataConfig.THEME_MODE_MATERIAL_YOU));
-        }
-        items.add(UItem.asShadow(getString(R.string.PatataAppearanceFooter)));
-
-        if (PatataConfig.isLiquidGlassSupported()) {
-            items.add(UItem.asHeader(getString(R.string.PatataLiquidGlassTitle)));
-            items.add(UItem.asCheck(
-                    ITEM_LIQUID_GLASS,
-                    getString(R.string.PatataLiquidGlassTitle)
-            ).setChecked(PatataConfig.isLiquidGlassEnabled()));
-            items.add(UItem.asShadow(getString(R.string.PatataLiquidGlassDesc)));
-        }
+        items.add(UItem.asShadow(getString(R.string.PatataDesignStyleFooter)));
 
         items.add(UItem.asHeader(getString(R.string.PatataSnowTitle)));
         items.add(SettingsActivity.SettingCell.Factory.of(
@@ -410,24 +441,81 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
         ));
         items.add(UItem.asShadow(getString(R.string.PatataSnowDesc)));
 
-        items.add(UItem.asHeader(getString(R.string.PatataSectionInterface)));
+        items.add(UItem.asHeader(getString(R.string.PatataHomeWallpaperSection)));
+        final boolean hwActive = PatataHomeWallpaperManager.getInstance().isWallpaperActive();
         items.add(SettingsActivity.SettingCell.Factory.of(
-                ITEM_APPEARANCE_THEMES,
-                IconBackgroundColors.BLUE.top,
-                IconBackgroundColors.BLUE.bottom,
-                R.drawable.settings_chat,
-                getString(R.string.PatataAppearanceOpenChatThemes),
-                getString(R.string.PatataAppearanceOpenChatThemesSub)
+                ITEM_HOME_WALLPAPER_CHOOSE,
+                IconBackgroundColors.PURPLE.top,
+                IconBackgroundColors.PURPLE.bottom,
+                R.drawable.msg_photos,
+                getString(R.string.PatataHomeWallpaperChoose),
+                getString(hwActive ? R.string.PatataHomeWallpaperActive : R.string.PatataHomeWallpaperDefault)
+        ));
+        if (hwActive) {
+            items.add(UItem.asButton(
+                    ITEM_HOME_WALLPAPER_EDIT,
+                    getString(R.string.PatataHomeWallpaperEdit)
+            ));
+            final int scaleMode = PatataConfig.getHomeWallpaperScaleMode();
+            items.add(UItem.asButton(
+                    ITEM_HOME_WALLPAPER_MODE,
+                    getString(R.string.PatataHomeWallpaperModeTitle),
+                    getString(scaleMode == PatataConfig.HOME_WALLPAPER_MODE_FIT
+                            ? R.string.PatataHomeWallpaperModeFit
+                            : R.string.PatataHomeWallpaperModeFill)
+            ));
+            items.add(UItem.asButton(
+                    ITEM_HOME_WALLPAPER_RESET,
+                    getString(R.string.PatataHomeWallpaperReset)
+            ));
+        }
+        items.add(UItem.asShadow(getString(R.string.PatataHomeWallpaperFooter)));
+    }
+
+    private void fillChatsMessagesItems(ArrayList<UItem> items) {
+        items.add(UItem.asHeader(getString(R.string.PatataSectionChatList)));
+        items.add(UItem.asCheck(
+                ITEM_HIDE_STORIES,
+                getString(R.string.PatataHideStoriesTitle)
+        ).setChecked(PatataConfig.isHideStoriesEnabled()));
+        items.add(UItem.asCheck(
+                ITEM_HIDE_ARCHIVED,
+                getString(R.string.PatataHideArchivedTitle)
+        ).setChecked(PatataConfig.isHideArchivedChatsEnabled()));
+        items.add(UItem.asShadow(getString(R.string.PatataChatListFooter)));
+
+        items.add(UItem.asHeader(getString(R.string.PatataDeletedMessagesSectionHeader)));
+        items.add(UItem.asCheck(
+                ITEM_DELETED_ENABLED,
+                getString(R.string.PatataDeletedMessagesEnable)
+        ).setChecked(PatataConfig.isDeletedMessagesLogEnabled()));
+        items.add(UItem.asCheck(
+                ITEM_DELETED_SHOW_IN_CHAT,
+                getString(R.string.PatataShowDeletedInChatTitle)
+        ).setChecked(PatataConfig.isShowDeletedMessagesInChatEnabled()));
+        items.add(UItem.asCheck(
+                ITEM_DELETED_KEEP_SELF_DELETED_IN_CHAT,
+                getString(R.string.PatataKeepSelfDeletedInChatTitle)
+        ).setChecked(PatataConfig.isKeepSelfDeletedInChatEnabled()));
+        items.add(UItem.asButton(
+                ITEM_DELETED_LIMIT,
+                getString(R.string.PatataDeletedMessagesLimit),
+                LocaleController.formatString(R.string.PatataDeletedMessagesLimitFormat, PatataConfig.getDeletedMessagesLimit())
         ));
         items.add(SettingsActivity.SettingCell.Factory.of(
-                ITEM_INTERFACE_STATUS,
-                IconBackgroundColors.BLUE_ALT.top,
-                IconBackgroundColors.BLUE_ALT.bottom,
-                R.drawable.settings_folders,
-                getString(R.string.PatataInterfaceStatusTitle),
-                getString(R.string.PatataInterfaceStatusSub)
+                ITEM_DELETED_VIEW_HISTORY,
+                IconBackgroundColors.PURPLE.top,
+                IconBackgroundColors.PURPLE.bottom,
+                R.drawable.msg_delete,
+                getString(R.string.PatataDeletedMessagesViewHistory),
+                getString(R.string.PatataDeletedMessagesViewHistorySub),
+                String.valueOf(deletedMessagesCountCached)
         ));
-        items.add(UItem.asShadow(getString(R.string.PatataInterfaceFooter)));
+        items.add(UItem.asButton(
+                ITEM_DELETED_CLEAR_HISTORY,
+                getString(R.string.PatataDeletedMessagesClearAll)
+        ).red());
+        items.add(UItem.asShadow(getString(R.string.PatataDeletedMessagesPrivacyInfo)));
     }
 
     private void fillTranslationItems(ArrayList<UItem> items) {
@@ -548,39 +636,6 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                 getString(R.string.PatataHideBlockedInGroupsToggle)
         ).setChecked(PatataConfig.isHideBlockedUsersInGroupsEnabled()));
         items.add(UItem.asShadow(getString(R.string.PatataHideBlockedInGroupsFooter)));
-
-        items.add(UItem.asHeader(getString(R.string.PatataDeletedMessagesSectionHeader)));
-        items.add(UItem.asCheck(
-                ITEM_DELETED_ENABLED,
-                getString(R.string.PatataDeletedMessagesEnable)
-        ).setChecked(PatataConfig.isDeletedMessagesLogEnabled()));
-        items.add(UItem.asCheck(
-                ITEM_DELETED_SHOW_IN_CHAT,
-                getString(R.string.PatataShowDeletedInChatTitle)
-        ).setChecked(PatataConfig.isShowDeletedMessagesInChatEnabled()));
-        items.add(UItem.asCheck(
-                ITEM_DELETED_KEEP_SELF_DELETED_IN_CHAT,
-                getString(R.string.PatataKeepSelfDeletedInChatTitle)
-        ).setChecked(PatataConfig.isKeepSelfDeletedInChatEnabled()));
-        items.add(UItem.asButton(
-                ITEM_DELETED_LIMIT,
-                getString(R.string.PatataDeletedMessagesLimit),
-                LocaleController.formatString(R.string.PatataDeletedMessagesLimitFormat, PatataConfig.getDeletedMessagesLimit())
-        ));
-        items.add(SettingsActivity.SettingCell.Factory.of(
-                ITEM_DELETED_VIEW_HISTORY,
-                IconBackgroundColors.PURPLE.top,
-                IconBackgroundColors.PURPLE.bottom,
-                R.drawable.msg_delete,
-                getString(R.string.PatataDeletedMessagesViewHistory),
-                getString(R.string.PatataDeletedMessagesViewHistorySub),
-                String.valueOf(deletedMessagesCountCached)
-        ));
-        items.add(UItem.asButton(
-                ITEM_DELETED_CLEAR_HISTORY,
-                getString(R.string.PatataDeletedMessagesClearAll)
-        ).red());
-        items.add(UItem.asShadow(getString(R.string.PatataDeletedMessagesPrivacyInfo)));
     }
 
     private void fillBatteryItems(ArrayList<UItem> items) {
@@ -659,21 +714,7 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                 getString(R.string.PatataAboutCreatorUsernameTitle),
                 "@" + PatataConfig.CREATOR_USERNAME
         ));
-        items.add(UItem.asButton(
-                ITEM_ABOUT_CREDITS,
-                getString(R.string.PatataAboutCreditsTitle),
-                getString(R.string.PatataAboutCreditsValue)
-        ));
-        items.add(SettingsActivity.SettingCell.Factory.of(
-                ITEM_EXPERIMENTS_PREFS,
-                IconBackgroundColors.CYAN.top,
-                IconBackgroundColors.CYAN.bottom,
-                R.drawable.settings_data,
-                getString(R.string.PatataExperimentsStorageTitle),
-                getString(R.string.PatataExperimentsStorageSub),
-                "patatagram_config"
-        ));
-        items.add(UItem.asShadow(getString(R.string.PatataExperimentsFooter)));
+        items.add(UItem.asShadow(null));
     }
 
     @Override
@@ -684,6 +725,9 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
         switch (item.id) {
             case ITEM_CATEGORY_APPEARANCE:
                 presentFragment(new PatataSettingsActivity(SCREEN_APPEARANCE));
+                break;
+            case ITEM_CATEGORY_CHATS:
+                presentFragment(new PatataSettingsActivity(SCREEN_CHATS_MESSAGES));
                 break;
             case ITEM_CATEGORY_TRANSLATION:
                 presentFragment(new PatataSettingsActivity(SCREEN_TRANSLATION));
@@ -699,6 +743,70 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                 break;
             case ITEM_CATEGORY_ABOUT:
                 presentFragment(new PatataSettingsActivity(SCREEN_ABOUT));
+                break;
+            case ITEM_CATEGORY_UPDATES:
+                presentFragment(new PatataSettingsActivity(SCREEN_UPDATES));
+                break;
+            case ITEM_UPDATE_CHECK:
+                pendingOpenModalAfterCheck = true;
+                PatataUpdateManager.getInstance().checkForUpdates();
+                break;
+            case ITEM_UPDATE_AVAILABLE:
+                if (PatataUpdateManager.getInstance().getLatestUpdate() != null) {
+                    showUpdateModalIfPossible();
+                }
+                break;
+            case ITEM_UPDATE_ACTION: {
+                PatataUpdateManager um = PatataUpdateManager.getInstance();
+                if (um.getLatestUpdate() != null) {
+                    showUpdateModalIfPossible();
+                } else if (um.getState() == PatataUpdateManager.State.READY_TO_INSTALL) {
+                    if (getParentActivity() != null && !um.installDownloadedApk(getParentActivity())) {
+                        if (um.getLastError() == PatataUpdateManager.ErrorCode.NONE) {
+                            BulletinFactory.of(this).createSimpleBulletin(
+                                    R.raw.info,
+                                    getString(R.string.PatataUpdatesPermissionNeeded)
+                            ).show();
+                        }
+                    }
+                } else if (um.getState() == PatataUpdateManager.State.UPDATE_AVAILABLE
+                        || um.getState() == PatataUpdateManager.State.CANCELLED
+                        || um.getState() == PatataUpdateManager.State.PAUSED
+                        || um.getState() == PatataUpdateManager.State.ERROR) {
+                    um.startDownload();
+                }
+                break;
+            }
+            case ITEM_UPDATE_CANCEL:
+                PatataUpdateManager.getInstance().cancelDownload();
+                break;
+            case ITEM_HOME_WALLPAPER_CHOOSE: {
+                org.telegram.messenger.patatagram.ui.PatataGalleryPicker.launchImagePicker(this, REQ_CODE_HOME_WALLPAPER);
+                break;
+            }
+            case ITEM_HOME_WALLPAPER_MODE: {
+                int nextMode = PatataConfig.getHomeWallpaperScaleMode() == PatataConfig.HOME_WALLPAPER_MODE_FILL
+                        ? PatataConfig.HOME_WALLPAPER_MODE_FIT
+                        : PatataConfig.HOME_WALLPAPER_MODE_FILL;
+                PatataConfig.setHomeWallpaperScaleMode(nextMode);
+                PatataHomeWallpaperManager.getInstance().notifyPreferencesChanged();
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
+                break;
+            }
+            case ITEM_HOME_WALLPAPER_EDIT:
+                presentFragment(new PatataWallpaperEditorActivity(null));
+                break;
+            case ITEM_HOME_WALLPAPER_RESET:
+                PatataHomeWallpaperManager.getInstance().resetWallpaper();
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
+                BulletinFactory.of(this).createSimpleBulletin(
+                        R.raw.info,
+                        getString(R.string.PatataHomeWallpaperResetDone)
+                ).show();
                 break;
             case ITEM_MODE_SYSTEM:
                 applyThemeModeSelection(PatataConfig.THEME_MODE_SYSTEM);
@@ -722,49 +830,24 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
             case ITEM_SNOW_MODE:
                 showSnowModeDialog();
                 break;
-            case ITEM_LIQUID_GLASS:
-                if (!PatataConfig.isLiquidGlassSupported()) {
-                    BulletinFactory.of(this).createSimpleBulletin(
-                            R.raw.info,
-                            getString(R.string.PatataLiquidGlassNotSupported)
-                    ).show();
-                    return;
+            case ITEM_HIDE_STORIES:
+                boolean hideStories = !PatataConfig.isHideStoriesEnabled();
+                PatataConfig.setHideStoriesEnabled(hideStories);
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
                 }
-                boolean currentlyEnabled = PatataConfig.isLiquidGlassEnabled();
-                if (!currentlyEnabled) {
-                    if (getParentActivity() != null) {
-                        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
-                        builder.setTitle(getString(R.string.PatataLiquidGlassWarningTitle));
-                        builder.setMessage(getString(R.string.PatataLiquidGlassWarningDesc));
-                        builder.setPositiveButton(getString(R.string.OK), (dialog, which) -> {
-                            PatataConfig.setLiquidGlassEnabled(true);
-                            if (listView != null && listView.adapter != null) {
-                                listView.adapter.update(true);
-                            }
-                            if (parentLayout != null) {
-                                parentLayout.rebuildAllFragmentViews(false, false);
-                            }
-                            BulletinFactory.of(PatataSettingsActivity.this).createSimpleBulletin(
-                                    R.raw.info,
-                                    getString(R.string.PatataLiquidGlassRestartNotice)
-                            ).show();
-                        });
-                        builder.setNegativeButton(getString(R.string.Cancel), null);
-                        showDialog(builder.create());
-                    }
-                } else {
-                    PatataConfig.setLiquidGlassEnabled(false);
-                    if (listView != null && listView.adapter != null) {
-                        listView.adapter.update(true);
-                    }
-                    if (parentLayout != null) {
-                        parentLayout.rebuildAllFragmentViews(false, false);
-                    }
-                    BulletinFactory.of(this).createSimpleBulletin(
-                            R.raw.info,
-                            getString(R.string.PatataLiquidGlassRestartNotice)
-                    ).show();
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.storiesUpdated);
+                break;
+            case ITEM_HIDE_ARCHIVED:
+                boolean hideArchived = !PatataConfig.isHideArchivedChatsEnabled();
+                PatataConfig.setHideArchivedChatsEnabled(hideArchived);
+                if (listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
                 }
+                NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogsNeedReload);
+                break;
+            case ITEM_DESIGN_STYLE:
+                presentFragment(new PatataDesignStyleActivity());
                 break;
             case ITEM_APPEARANCE_PALETTE:
                 showAppearanceModeDialog();
@@ -1438,6 +1521,147 @@ public class PatataSettingsActivity extends UniversalFragment implements Notific
                 item.longValue = ((long) iconColorBottom << 32) | (iconColorTop & 0xFFFFFFFFL);
                 return item;
             }
+        }
+    }
+
+    private String getDesignStyleLabel() {
+        final int style = PatataConfig.getDesignStyle();
+        if (style == PatataConfig.DESIGN_LIQUID_GLASS) {
+            return getString(R.string.PatataDesignStyleLiquidGlass);
+        }
+        if (style == PatataConfig.DESIGN_BLUR) {
+            return getString(R.string.PatataDesignStyleBlur);
+        }
+        return getString(R.string.PatataDesignStyleSolid);
+    }
+
+    @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        super.onActivityResultFragment(requestCode, resultCode, data);
+        if (requestCode == REQ_CODE_HOME_WALLPAPER && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+            presentFragment(new PatataWallpaperEditorActivity(data.getData()));
+        }
+    }
+
+    private String getUpdatesSummaryBadge() {
+        PatataUpdateManager um = PatataUpdateManager.getInstance();
+        PatataUpdateManager.State state = um.getState();
+        if (state == PatataUpdateManager.State.UPDATE_AVAILABLE || state == PatataUpdateManager.State.READY_TO_INSTALL) {
+            PatataUpdateInfo info = um.getLatestUpdate();
+            return info != null ? info.tagName : "New";
+        }
+        if (state == PatataUpdateManager.State.DOWNLOADING) {
+            return um.getDownloadProgress() + "%";
+        }
+        return null;
+    }
+
+    private void fillUpdatesItems(ArrayList<UItem> items) {
+        PatataUpdateManager um = PatataUpdateManager.getInstance();
+        PatataUpdateManager.State state = um.getState();
+        PatataUpdateInfo info = um.getLatestUpdate();
+
+        items.add(UItem.asHeader(getString(R.string.PatataUpdatesTitle)));
+        items.add(UItem.asButton(
+                ITEM_UPDATE_INSTALLED,
+                getString(R.string.PatataUpdatesInstalledVersion),
+                "v" + um.getInstalledVersionName() + " (" + um.getInstalledVersionCode() + ")"
+        ));
+        items.add(UItem.asButton(
+                ITEM_UPDATE_AVAILABLE,
+                getString(R.string.PatataUpdatesAvailableVersion),
+                info != null ? (info.tagName + (info.remoteVersionCode > 0 ? " (" + info.remoteVersionCode + ")" : "")) : "—"
+        ));
+        items.add(UItem.asButton(
+                ITEM_UPDATE_STATUS,
+                getString(R.string.PatataUpdatesStatus),
+                getUpdateStatusText(um, state)
+        ));
+
+        if (state == PatataUpdateManager.State.UP_TO_DATE) {
+            items.add(UItem.asShadow(getString(R.string.PatataUpdatesUpToDateDesc)));
+        } else if (state == PatataUpdateManager.State.UPDATE_AVAILABLE && info != null) {
+            String desc = getString(R.string.PatataUpdatesAvailableDesc);
+            if (!TextUtils.isEmpty(info.assetName)) {
+                desc += "\n" + info.assetName + (info.assetSize > 0 ? " (" + AndroidUtilities.formatFileSize(info.assetSize) + ")" : "");
+            }
+            items.add(UItem.asShadow(desc));
+        } else {
+            items.add(UItem.asShadow(getString(R.string.PatataUpdatesFooter)));
+        }
+
+        items.add(UItem.asButton(
+                ITEM_UPDATE_CHECK,
+                getString(R.string.PatataUpdatesCheck)
+        ));
+
+        if (state == PatataUpdateManager.State.UPDATE_AVAILABLE
+                || state == PatataUpdateManager.State.CANCELLED
+                || state == PatataUpdateManager.State.PAUSED) {
+            items.add(UItem.asButton(
+                    ITEM_UPDATE_ACTION,
+                    getString(R.string.PatataUpdatesDownload)
+            ));
+        } else if (state == PatataUpdateManager.State.DOWNLOADING || state == PatataUpdateManager.State.VERIFYING) {
+            items.add(UItem.asButton(
+                    ITEM_UPDATE_CANCEL,
+                    getString(R.string.PatataUpdatesCancelDownload)
+            ));
+        } else if (state == PatataUpdateManager.State.READY_TO_INSTALL
+                || state == PatataUpdateManager.State.WAITING_FOR_PERMISSION
+                || state == PatataUpdateManager.State.INSTALLING) {
+            items.add(UItem.asButton(
+                    ITEM_UPDATE_ACTION,
+                    getString(R.string.PatataUpdatesInstall)
+            ));
+        }
+    }
+
+    private String getUpdateStatusText(PatataUpdateManager um, PatataUpdateManager.State state) {
+        switch (state) {
+            case CHECKING:
+                return getString(R.string.PatataUpdatesChecking);
+            case UP_TO_DATE:
+                return getString(R.string.PatataUpdatesUpToDate);
+            case UPDATE_AVAILABLE:
+                return getString(R.string.PatataUpdatesAvailableDesc);
+            case DOWNLOADING:
+                return LocaleController.formatString("PatataUpdatesDownloading", R.string.PatataUpdatesDownloading, um.getDownloadProgress());
+            case VERIFYING:
+                return getString(R.string.PatataUpdateVerifying);
+            case CANCELLED:
+            case PAUSED:
+                return getString(R.string.PatataUpdatesPaused);
+            case WAITING_FOR_PERMISSION:
+                return getString(R.string.PatataUpdatesPermissionNeeded);
+            case READY_TO_INSTALL:
+            case INSTALLING:
+                return getString(R.string.PatataUpdatesReady);
+            case ERROR:
+                switch (um.getLastError()) {
+                    case GITHUB_UNAVAILABLE:
+                        return getString(R.string.PatataUpdatesErrorGithub);
+                    case NO_COMPATIBLE_APK:
+                        return getString(R.string.PatataUpdatesErrorNoApk);
+                    case SIGNATURE_MISMATCH:
+                        return getString(R.string.PatataUpdatesErrorSignature);
+                    case DEBUG_BUILD_MISMATCH:
+                        return getString(R.string.PatataUpdatesErrorDebugMismatch);
+                    case INVALID_APK:
+                    case PACKAGE_MISMATCH:
+                    case SHA256_MISMATCH:
+                    case VERSION_DOWNGRADE:
+                    case MIN_SDK_INCOMPATIBLE:
+                        return getString(R.string.PatataUpdatesErrorInvalidApk);
+                    case DOWNLOAD_INTERRUPTED:
+                        return getString(R.string.PatataUpdatesPaused);
+                    case NETWORK_ERROR:
+                    default:
+                        return getString(R.string.PatataUpdatesErrorNetwork);
+                }
+            case IDLE:
+            default:
+                return "—";
         }
     }
 }

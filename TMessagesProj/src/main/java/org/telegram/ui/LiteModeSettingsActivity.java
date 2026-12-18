@@ -104,8 +104,6 @@ public class LiteModeSettingsActivity extends BaseFragment {
         contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
 
         listView = new RecyclerListView(context);
-        listView.setSections();
-        actionBar.setAdaptiveBackground(listView);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context));
         listView.setAdapter(adapter = new Adapter());
         DefaultItemAnimator itemAnimator = new DefaultItemAnimator();
@@ -115,6 +113,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
         itemAnimator.setSupportsChangeAnimations(false);
         listView.setItemAnimator(itemAnimator);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.attachToSettingsScreen(this, contentView, listView, actionBar, false);
         listView.setOnItemClickListener((view, position, x, y) -> {
             if (view == null || position < 0 || position >= items.size()) {
                 return;

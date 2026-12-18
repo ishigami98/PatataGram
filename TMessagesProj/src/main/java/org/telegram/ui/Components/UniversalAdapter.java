@@ -283,7 +283,17 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         this.allowReorder = allowReorder;
     }
 
+    private boolean shouldUsePatataGlassSections() {
+        return !dialog
+                && listView != null
+                && listView.hasSections()
+                && org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass();
+    }
+
     public void drawWhiteSections(Canvas canvas, RecyclerListView listView) {
+        if (shouldUsePatataGlassSections()) {
+            return;
+        }
         for (int i = 0; i < whiteSections.size(); ++i) {
             Section section = whiteSections.get(i);
             if (section.end < 0) continue;
@@ -577,7 +587,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
                 break;
         }
         if (shouldApplyBackground(viewType)) {
-            view.setBackgroundColor(getThemedColor(key_background));
+            view.setBackgroundColor(shouldUsePatataGlassSections() ? android.graphics.Color.TRANSPARENT : getThemedColor(key_background));
         }
         return new RecyclerListView.Holder(view);
     }
@@ -621,10 +631,26 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         final int viewType = holder.getItemViewType();
         final boolean divider = hasDivider(position);
         updateColors(holder);
+        if (shouldUsePatataGlassSections() && holder.itemView != null) {
+            final Drawable bg = holder.itemView.getBackground();
+            if (bg instanceof ColorDrawable) {
+                final int c = ((ColorDrawable) bg).getColor();
+                if (c == getThemedColor(Theme.key_windowBackgroundWhite)
+                        || c == getThemedColor(Theme.key_windowBackgroundGray)) {
+                    holder.itemView.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                }
+            }
+        }
         if (viewType >= UItem.factoryViewTypeStartsWith) {
             UItem.UItemFactory<?> factory = UItem.findFactory(viewType);
             if (factory != null) {
                 factory.bindView(holder.itemView, item, divider, this, listView instanceof UniversalRecyclerView ? (UniversalRecyclerView) listView : null);
+                if (shouldUsePatataGlassSections() && holder.itemView != null) {
+                    final Drawable bg = holder.itemView.getBackground();
+                    if (bg instanceof ColorDrawable && ((ColorDrawable) bg).getColor() == getThemedColor(Theme.key_windowBackgroundWhite)) {
+                        holder.itemView.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+                    }
+                }
             }
         } else switch (viewType) {
             case VIEW_TYPE_HEADER:
@@ -1094,7 +1120,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
             ((Theme.Colorable) holder.itemView).updateColors();
             if (shouldApplyBackground(holder.getItemViewType())) {
                 final int key_background = dialog ? Theme.key_dialogBackground : Theme.key_windowBackgroundWhite;
-                holder.itemView.setBackgroundColor(getThemedColor(key_background));
+                holder.itemView.setBackgroundColor(shouldUsePatataGlassSections() ? android.graphics.Color.TRANSPARENT : getThemedColor(key_background));
             }
         }
     }

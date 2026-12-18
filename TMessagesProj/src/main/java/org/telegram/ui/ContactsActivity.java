@@ -21,6 +21,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -117,7 +118,11 @@ import java.util.ArrayList;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
-public class ContactsActivity extends BaseFragment implements FactorAnimator.Target, NotificationCenter.NotificationCenterDelegate, MainTabsActivity.TabFragmentDelegate, WindowAnimatedInsetsProvider.Listener {
+public class ContactsActivity extends BaseFragment implements FactorAnimator.Target, NotificationCenter.NotificationCenterDelegate, MainTabsActivity.TabFragmentDelegate, WindowAnimatedInsetsProvider.Listener, org.telegram.messenger.patatagram.PatataHomeWallpaperManager.Listener, org.telegram.messenger.patatagram.PatataConfig.DesignStyleListener {
+    private org.telegram.messenger.patatagram.PatataWallpaperMotionHelper patataWallpaperMotionHelper;
+    private final org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper sectionGlassHelper =
+            new org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper(
+                    org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.PROFILE_PANEL);
     private final int ADDITIONAL_LIST_HEIGHT_DP = Build.VERSION.SDK_INT >= 31 ? 48 : 0;
 
     private static final int ANIMATOR_ID_SEARCH_FIELD_VISIBLE = 0;
@@ -206,7 +211,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         super(args);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
+            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor(org.telegram.messenger.patatagram.glass.PatataSurfaceType.CONTACTS_LIST);
             iBlur3SourceGlassFrosted = new BlurredBackgroundSourceRenderNode(null);
             iBlur3SourceGlass = new BlurredBackgroundSourceRenderNode(null);
         } else {
@@ -255,11 +260,21 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         additionNavigationBarHeight = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
         additionFloatingButtonOffset = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
 
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().addListener(this);
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().ensureLoadedAsync();
+        org.telegram.messenger.patatagram.PatataConfig.addDesignStyleListener(this);
+
         return true;
     }
 
     @Override
     public void onFragmentDestroy() {
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().removeListener(this);
+        org.telegram.messenger.patatagram.PatataConfig.removeDesignStyleListener(this);
+        sectionGlassHelper.destroy();
+        if (patataWallpaperMotionHelper != null) {
+            patataWallpaperMotionHelper.stop();
+        }
         super.onFragmentDestroy();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.contactsDidLoad);
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.updateInterfaces);
@@ -300,6 +315,29 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         searchField = new FragmentSearchField(context, resourceProvider);
         searchField.setSectionBackground();
         searchField.setPivotY(0);
+        final org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable searchGlassBg =
+                new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(searchField, resourceProvider);
+        searchGlassBg.setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.INPUT_BAR)
+                .setCornerRadius(dp(20));
+        searchGlassBg.getBackdrop().setPrimaryRecorder((c, w, h) -> {
+            final int cw = contentView != null && contentView.getMeasuredWidth() > 0 ? contentView.getMeasuredWidth() : w;
+            final int ch = contentView != null && contentView.getMeasuredHeight() > 0 ? contentView.getMeasuredHeight() : h;
+            final float ox = searchField.getLeft() + searchField.getTranslationX() + searchField.getPaddingLeft();
+            final float oy = searchField.getTop() + searchField.getTranslationY() + searchField.getPaddingTop();
+            c.save();
+            c.translate(-ox, -oy);
+            if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
+                org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                        c, cw, ch, getThemedColor(Theme.key_windowBackgroundWhite),
+                        patataWallpaperMotionHelper != null ? patataWallpaperMotionHelper.getOffsetX() : 0f,
+                        patataWallpaperMotionHelper != null ? patataWallpaperMotionHelper.getOffsetY() : 0f
+                );
+            } else {
+                c.drawColor(getThemedColor(Theme.key_windowBackgroundGray));
+            }
+            c.restore();
+        });
+        searchField.setPatataGlassBackground(org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignSolid() ? null : searchGlassBg);
         final ActionBarMenu actionMode = actionBar.createActionMode(false, null);
         actionMode.setBackgroundColor(0);
 
@@ -458,8 +496,29 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         listViewAdapter.includeSearch = false;
 
         fragmentView = contentView = new SizeNotifierFrameLayout(context) {
+            {
+                patataWallpaperMotionHelper = new org.telegram.messenger.patatagram.PatataWallpaperMotionHelper(this);
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                super.onDetachedFromWindow();
+                if (patataWallpaperMotionHelper != null) {
+                    patataWallpaperMotionHelper.stop();
+                }
+            }
+
             @Override
             protected void dispatchDraw(Canvas canvas) {
+                final boolean wallpaperActive = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive();
+                final float motionX = patataWallpaperMotionHelper != null ? patataWallpaperMotionHelper.getOffsetX() : 0f;
+                final float motionY = patataWallpaperMotionHelper != null ? patataWallpaperMotionHelper.getOffsetY() : 0f;
+                if (wallpaperActive) {
+                    org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                            canvas, getMeasuredWidth(), getMeasuredHeight(), getThemedColor(Theme.key_windowBackgroundWhite), motionX, motionY
+                    );
+                }
+                sectionGlassHelper.beginFrame(getMeasuredWidth(), getMeasuredHeight(), getThemedColor(Theme.key_windowBackgroundGray), motionX, motionY);
                 if (Build.VERSION.SDK_INT >= 31 && scrollableViewNoiseSuppressor != null) {
                     blur3_InvalidateBlur();
 
@@ -468,7 +527,13 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                     if (iBlur3SourceGlassFrosted != null && !iBlur3SourceGlassFrosted.inRecording()) {
                         // if (iBlur3SourceGlassFrosted.needUpdateDisplayList(width, height) || iBlur3Invalidated) {
                         final Canvas c = iBlur3SourceGlassFrosted.beginRecording(width, height);
-                        c.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        if (wallpaperActive) {
+                            org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                                    c, width, height, getThemedColor(Theme.key_windowBackgroundWhite), motionX, motionY
+                            );
+                        } else {
+                            c.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        }
                         if (SharedConfig.chatBlurEnabled()) {
                             scrollableViewNoiseSuppressor.draw(c, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
                         }
@@ -478,7 +543,13 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                     if (iBlur3SourceGlass != null && !iBlur3SourceGlass.inRecording()) {
                         // if (iBlur3SourceGlass.needUpdateDisplayList(width, height) || iBlur3Invalidated) {
                         final Canvas c = iBlur3SourceGlass.beginRecording(width, height);
-                        c.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        if (wallpaperActive) {
+                            org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                                    c, width, height, getThemedColor(Theme.key_windowBackgroundWhite), motionX, motionY
+                            );
+                        } else {
+                            c.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        }
                         if (SharedConfig.chatBlurEnabled()) {
                             scrollableViewNoiseSuppressor.draw(c, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
                         }
@@ -493,6 +564,9 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
             @Override
             public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
+                if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
+                    return;
+                }
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null) {
                     canvas.drawRect(rectTmp, blurScrimPaint);
                     return;
@@ -534,8 +608,17 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         listView.addEdgeEffectListener(() -> listView.postOnAnimation(() -> {
             blur3_InvalidateBlur();
         }));
-        listView.setSections(true);
-        contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        listView.setSections(
+                view -> !(view instanceof org.telegram.ui.Cells.TextInfoPrivacyCell || view instanceof org.telegram.ui.Cells.ShadowSectionCell || view instanceof FiltersSetupActivity.HintInnerCell || view instanceof org.telegram.ui.Cells.GraySectionCell || view instanceof org.telegram.ui.Cells.CollapseTextCell) && !java.util.Objects.equals(view.getTag(), RecyclerListView.TAG_NOT_SECTION),
+                dp(12),
+                dp(16),
+                (c, rect, topRadius, bottomRadius, alpha) ->
+                        sectionGlassHelper.drawSection(c, rect, topRadius, bottomRadius, alpha, listView, resourceProvider),
+                true
+        );
+        contentView.setBackgroundColor(org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                ? Color.TRANSPARENT
+                : getThemedColor(Theme.key_windowBackgroundGray));
 
         FlickerLoadingView flickerLoadingView = new FlickerLoadingView(context);
         flickerLoadingView.setViewType(FlickerLoadingView.PROFILE_SEARCH_CELL);
@@ -958,10 +1041,16 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
         headerShadowView = new HeaderShadowView(context, parentLayout);
         headerShadowView.setShadowVisible(false, false);
+        if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
+            headerShadowView.setVisibility(View.GONE);
+        }
         contentView.addView(headerShadowView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 5, Gravity.TOP));
 
-        actionBar.setAdaptiveBackground(listView);
-        actionBar.setDrawBlurBackground(contentView);
+        if (!org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                && !org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()) {
+            actionBar.setAdaptiveBackground(listView);
+            actionBar.setDrawBlurBackground(contentView);
+        }
 
 //        animatorSearchFieldHeight.forceFactor(dp(DialogsActivity.SEARCH_FIELD_HEIGHT));
         animatorSearchFieldVisible.setValue(true, false);
@@ -993,6 +1082,10 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         actionBar.setUseContainerForTitles();
         actionBar.getTitlesContainer().setTranslationX(dp(4));
         actionBar.setAddToContainer(false);
+        actionBar.setOccupyStatusBar(true);
+        actionBar.setBackgroundColor(Color.TRANSPARENT);
+        actionBar.setBackground(null);
+        actionBar.setCastShadows(false);
         actionBar.createAdditionalSubTitleOverlayContainer();
         actionBar.getAdditionalSubTitleOverlayContainer().setTranslationX(dp(4));
         actionBar.getAdditionalSubTitleOverlayContainer().setTranslationY(-dp(2));
@@ -1234,8 +1327,47 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     }
 
     @Override
+    public void onHomeWallpaperUpdated() {
+        sectionGlassHelper.invalidateDesign();
+        final boolean wpActive = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive();
+        if (actionBar != null) {
+            actionBar.setBackgroundColor(wpActive ? Color.TRANSPARENT : getThemedColor(Theme.key_windowBackgroundGray));
+            actionBar.clearStaleTitleAnimation();
+            actionBar.invalidate();
+        }
+        if (fragmentView != null) {
+            fragmentView.setBackgroundColor(wpActive ? Color.TRANSPARENT : getThemedColor(Theme.key_windowBackgroundGray));
+            fragmentView.invalidate();
+        }
+        if (parentLayout != null && parentLayout.getView() != null) {
+            parentLayout.getView().invalidate();
+        }
+        if (listView != null) {
+            listView.invalidateItemDecorations();
+            listView.invalidate();
+        }
+        org.telegram.messenger.patatagram.PatataWallpaperMotionHelper.sync(patataWallpaperMotionHelper, true);
+        blur3_InvalidateBlur();
+    }
+
+    @Override
+    public void onDesignStyleChanged(int newStyle) {
+        sectionGlassHelper.invalidateDesign();
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
+        if (listView != null) {
+            listView.invalidate();
+        }
+        blur3_InvalidateBlur();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
+        if (patataWallpaperMotionHelper != null) {
+            patataWallpaperMotionHelper.startIfEnabled();
+        }
         if (listViewAdapter != null) {
             listViewAdapter.notifyDataSetChanged();
         }
@@ -1347,6 +1479,9 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     @Override
     public void onPause() {
         super.onPause();
+        if (patataWallpaperMotionHelper != null) {
+            patataWallpaperMotionHelper.stop();
+        }
         if (actionBar != null) {
             actionBar.closeSearchField();
         }
@@ -1448,11 +1583,16 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 actionModeCloseView.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_actionBarActionModeDefaultIcon), PorterDuff.Mode.MULTIPLY));
                 actionModeCloseView.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector)));
             }
+            final boolean patataWp = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive();
             if (actionBar != null) {
                 actionBar.updateColors();
+                if (patataWp) {
+                    actionBar.setBackgroundColor(Color.TRANSPARENT);
+                    actionBar.setBackground(null);
+                }
             }
             if (contentView != null) {
-                contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+                contentView.setBackgroundColor(patataWp ? Color.TRANSPARENT : getThemedColor(Theme.key_windowBackgroundGray));
             }
         };
 
@@ -1691,7 +1831,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     }
 
     private void blur3_InvalidateBlur() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null || !org.telegram.messenger.patatagram.glass.PatataGlassConfig.isCaptureAndBlurEnabled()) {
             return;
         }
 

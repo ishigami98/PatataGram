@@ -348,6 +348,7 @@ public abstract class BaseFragment {
     }
 
     public void clearViews() {
+        glassEngine.clearViews();
         if (fragmentView != null) {
             ViewGroup parent = (ViewGroup) fragmentView.getParent();
             if (parent != null) {
@@ -507,6 +508,7 @@ public abstract class BaseFragment {
 
     @CallSuper
     public void onFragmentDestroy() {
+        glassEngine.destroy();
         getConnectionsManager().cancelRequestsForGuid(classGuid);
         getMessagesStorage().cancelTasksForGuid(classGuid);
         isFinished = true;
@@ -759,6 +761,7 @@ public abstract class BaseFragment {
 
     public void onBecomeFullyVisible() {
         isFullyVisible = true;
+        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.propagateGlobalWallpaperIfEligible(this, fragmentView);
         AccessibilityManager mgr = (AccessibilityManager) ApplicationLoader.applicationContext.getSystemService(Context.ACCESSIBILITY_SERVICE);
         if (mgr.isEnabled()) {
             ActionBar actionBar = getActionBar();
@@ -1461,6 +1464,7 @@ public abstract class BaseFragment {
     public WindowInsetsCompat onInsetsInternal(@NonNull View view, @NonNull WindowInsetsCompat windowInsets) {
         final Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars() | WindowInsetsCompat.Type.statusBars());
         onInsets(insets.left, insets.top, insets.right, bottomInset = insets.bottom);
+        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.reapplyOverlayActionBarPaddingIfNeeded(fragmentView, actionBar, insets.top, insets.bottom);
         return WindowInsetsCompat.CONSUMED;
     }
 

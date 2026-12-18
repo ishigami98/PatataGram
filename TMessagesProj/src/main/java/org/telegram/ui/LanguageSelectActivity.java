@@ -190,8 +190,6 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
         frameLayout.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         listView = new RecyclerListView(context);
-        listView.setSections();
-        actionBar.setAdaptiveBackground(listView);
         listView.setEmptyView(emptyView);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
@@ -208,6 +206,7 @@ public class LanguageSelectActivity extends BaseFragment implements Notification
         itemAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         listView.setItemAnimator(itemAnimator);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.attachToSettingsScreen(this, frameLayout, listView, actionBar, false);
 
         listView.setOnItemClickListener((view, position) -> {
             try {

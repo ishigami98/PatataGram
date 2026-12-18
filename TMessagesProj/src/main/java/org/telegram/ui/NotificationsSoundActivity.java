@@ -635,18 +635,24 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
             switch (viewType) {
                 case 0:
                     view = new ToneCell(context, resourcesProvider);
-                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+                    view.setBackgroundColor(org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                            ? android.graphics.Color.TRANSPARENT
+                            : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
                     break;
                 default:
                 case 1:
                     view = new HeaderCell(context, resourcesProvider);
-                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+                    view.setBackgroundColor(org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                            ? android.graphics.Color.TRANSPARENT
+                            : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
                     break;
                 case 2:
                     CreationTextCell creationTextCell = new CreationTextCell(context, 70, resourcesProvider);
                     creationTextCell.startPadding = 61;
                     view = creationTextCell;
-                    view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+                    view.setBackgroundColor(org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                            ? android.graphics.Color.TRANSPARENT
+                            : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
                     break;
                 case 3:
                     view = new ShadowSectionCell(context, resourcesProvider);

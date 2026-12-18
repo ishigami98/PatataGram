@@ -154,7 +154,11 @@ import java.util.Set;
 import me.vkryl.android.animator.BoolAnimator;
 import me.vkryl.android.animator.FactorAnimator;
 
-public class SettingsActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, ImageUpdater.ImageUpdaterDelegate, MainTabsActivity.TabFragmentDelegate, FactorAnimator.Target {
+public class SettingsActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, ImageUpdater.ImageUpdaterDelegate, MainTabsActivity.TabFragmentDelegate, FactorAnimator.Target, org.telegram.messenger.patatagram.PatataHomeWallpaperManager.Listener, org.telegram.messenger.patatagram.PatataConfig.DesignStyleListener {
+    private org.telegram.messenger.patatagram.PatataWallpaperMotionHelper patataWallpaperMotionHelper;
+    private final org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper sectionGlassHelper =
+            new org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper(
+                    org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.SETTINGS_PANEL);
 
     private static final int ANIMATOR_ID_SEARCH_PAGE_VISIBLE = 0;
 
@@ -200,7 +204,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         super(args);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
+            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor(org.telegram.messenger.patatagram.glass.PatataSurfaceType.SETTINGS_LIST);
             iBlur3SourceGlassFrosted = new BlurredBackgroundSourceRenderNode(null);
             iBlur3SourceGlass = new BlurredBackgroundSourceRenderNode(null);
         } else {
@@ -221,6 +225,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         additionNavigationBarHeight = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().addListener(this);
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().ensureLoadedAsync();
+        org.telegram.messenger.patatagram.PatataConfig.addDesignStyleListener(this);
         return super.onFragmentCreate();
     }
 
@@ -234,8 +241,29 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     @Override
     public View createView(Context context) {
         contentView = new SizeNotifierFrameLayout(context) {
+            {
+                patataWallpaperMotionHelper = new org.telegram.messenger.patatagram.PatataWallpaperMotionHelper(this);
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                super.onDetachedFromWindow();
+                if (patataWallpaperMotionHelper != null) {
+                    patataWallpaperMotionHelper.stop();
+                }
+            }
+
             @Override
             protected void dispatchDraw(Canvas canvas) {
+                final boolean wallpaperActive = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive();
+                final float motionX = patataWallpaperMotionHelper != null ? patataWallpaperMotionHelper.getOffsetX() : 0f;
+                final float motionY = patataWallpaperMotionHelper != null ? patataWallpaperMotionHelper.getOffsetY() : 0f;
+                if (wallpaperActive) {
+                    org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                            canvas, getMeasuredWidth(), getMeasuredHeight(), getThemedColor(Theme.key_windowBackgroundWhite), motionX, motionY
+                    );
+                }
+                sectionGlassHelper.beginFrame(getMeasuredWidth(), getMeasuredHeight(), getThemedColor(Theme.key_windowBackgroundGray), motionX, motionY);
                 if (Build.VERSION.SDK_INT >= 31 && scrollableViewNoiseSuppressor != null) {
                     blur3_InvalidateBlur();
 
@@ -244,7 +272,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     if (iBlur3SourceGlassFrosted != null && !iBlur3SourceGlassFrosted.inRecording()) {
                         //if (iBlur3SourceGlassFrosted.needUpdateDisplayList(width, height) || iBlur3Invalidated) {
                         final Canvas c = iBlur3SourceGlassFrosted.beginRecording(width, height);
-                        c.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        if (wallpaperActive) {
+                            org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                                    c, width, height, getThemedColor(Theme.key_windowBackgroundWhite), motionX, motionY
+                            );
+                        } else {
+                            c.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        }
                         if (SharedConfig.chatBlurEnabled()) {
                             scrollableViewNoiseSuppressor.draw(c, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
                         }
@@ -254,7 +288,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     if (iBlur3SourceGlass != null && !iBlur3SourceGlass.inRecording()) {
                         //if (iBlur3SourceGlass.needUpdateDisplayList(width, height) || iBlur3Invalidated) {
                         final Canvas c = iBlur3SourceGlass.beginRecording(width, height);
-                        c.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        if (wallpaperActive) {
+                            org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                                    c, width, height, getThemedColor(Theme.key_windowBackgroundWhite), motionX, motionY
+                            );
+                        } else {
+                            c.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                        }
                         if (SharedConfig.chatBlurEnabled()) {
                             scrollableViewNoiseSuppressor.draw(c, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
                         }
@@ -352,7 +392,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
         listView.adapter.setApplyBackground(false);
-        listView.setSections();
+        listView.setSections(
+                view -> !(view instanceof org.telegram.ui.Cells.TextInfoPrivacyCell || view instanceof org.telegram.ui.Cells.ShadowSectionCell || view instanceof FiltersSetupActivity.HintInnerCell || view instanceof org.telegram.ui.Cells.GraySectionCell || view instanceof org.telegram.ui.Cells.CollapseTextCell) && !java.util.Objects.equals(view.getTag(), RecyclerListView.TAG_NOT_SECTION),
+                dp(12),
+                dp(16),
+                (c, rect, topRadius, bottomRadius, alpha) ->
+                        sectionGlassHelper.drawSection(c, rect, topRadius, bottomRadius, alpha, listView, resourceProvider),
+                false
+        );
         listView.setPadding(0, AndroidUtilities.statusBarHeight + dp(12), 0, AndroidUtilities.navigationBarHeight + additionNavigationBarHeight);
         listView.setClipToPadding(false);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -377,6 +424,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             private final Paint blurScrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override
             protected void onDraw(@NonNull Canvas canvas) {
+                if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
+                    return;
+                }
                 int top = actionBar.getHeight();
                 AndroidUtilities.rectTmp2.set(0, 0, getMeasuredWidth(), top);
                 blurScrimPaint.setColor(Theme.getColor(Theme.key_actionBarDefault, resourceProvider));
@@ -503,11 +553,58 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public void onFragmentDestroy() {
+        org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().removeListener(this);
+        org.telegram.messenger.patatagram.PatataConfig.removeDesignStyleListener(this);
+        sectionGlassHelper.destroy();
+        if (patataWallpaperMotionHelper != null) {
+            patataWallpaperMotionHelper.stop();
+        }
         super.onFragmentDestroy();
 
         getNotificationCenter().removeObserver(this, NotificationCenter.updateInterfaces);
         getNotificationCenter().removeObserver(this, NotificationCenter.starBalanceUpdated);
         getNotificationCenter().removeObserver(this, NotificationCenter.newSuggestionsAvailable);
+    }
+
+    @Override
+    public void onHomeWallpaperUpdated() {
+        sectionGlassHelper.invalidateDesign();
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
+        if (listView != null) {
+            listView.invalidate();
+        }
+        org.telegram.messenger.patatagram.PatataWallpaperMotionHelper.sync(patataWallpaperMotionHelper, true);
+        blur3_InvalidateBlur();
+    }
+
+    @Override
+    public void onDesignStyleChanged(int newStyle) {
+        sectionGlassHelper.invalidateDesign();
+        if (fragmentView != null) {
+            fragmentView.invalidate();
+        }
+        if (listView != null) {
+            listView.invalidate();
+        }
+        blur3_InvalidateBlur();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (patataWallpaperMotionHelper != null) {
+            patataWallpaperMotionHelper.startIfEnabled();
+        }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (patataWallpaperMotionHelper != null) {
+            patataWallpaperMotionHelper.stop();
+        }
     }
 
     @Override
@@ -743,10 +840,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (items.get(items.size() - 1).viewType != UniversalAdapter.VIEW_TYPE_SHADOW)
             items.add(UItem.asShadow(null));
 
-        items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
-        items.add(SettingCell.Factory.of(17, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
-        items.add(SettingCell.Factory.of(18, IconBackgroundColors.BLUE_LIGHT.top, IconBackgroundColors.BLUE_LIGHT.bottom, R.drawable.settings_faq, getString(R.string.TelegramFAQ)));
-        items.add(SettingCell.Factory.of(23, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
         items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
 
         if (SharedSettings.experimentalSettingsAllowed.get()) {
@@ -763,7 +856,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             items.add(SettingCell.Factory.of(22, 0xFFF45255, 0xFFDF3955, 0, getString(R.string.DebugClearLogs)));
         }
 
-        items.add(UItem.asCustomShadow(versionView));
+        items.add(UItem.asShadow(null));
     }
 
     private void presentSettingFragment(BaseFragment fragment) {
@@ -2081,7 +2174,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
     private void blur3_InvalidateBlur() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null || !org.telegram.messenger.patatagram.glass.PatataGlassConfig.isCaptureAndBlurEnabled()) {
             return;
         }
 

@@ -18,8 +18,6 @@ import androidx.dynamicanimation.animation.FloatPropertyCompat;
 import androidx.dynamicanimation.animation.SpringAnimation;
 import androidx.dynamicanimation.animation.SpringForce;
 
-import android.util.Log;
-
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedLinearLayout;
@@ -313,11 +311,11 @@ public class MainTabsLayout extends AnimatedLinearLayout {
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);
             final float sHeight = getHeight() - getPaddingTop() - getPaddingBottom();
-
-            canvas.drawRoundRect(
-                    x - sWidth / 2f, (getHeight() - sHeight) / 2f,
-                    x + sWidth / 2f, (getHeight() + sHeight) / 2f,
-                    sHeight / 2f, sHeight / 2f, selectorPaint);
+            final float l = x - sWidth / 2f;
+            final float t = (getHeight() - sHeight) / 2f;
+            final float r = x + sWidth / 2f;
+            final float b = (getHeight() + sHeight) / 2f;
+            canvas.drawRoundRect(l, t, r, b, sHeight / 2f, sHeight / 2f, selectorPaint);
         }
 
         super.dispatchDraw(canvas);
@@ -719,5 +717,13 @@ public class MainTabsLayout extends AnimatedLinearLayout {
 
     private static float getCenterX(View v) {
         return v.getX() + v.getWidth() * 0.5f;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        AndroidUtilities.cancelRunOnUIThread(restoreDrawSelector);
+        selectedTabPositionX.cancel();
+        selectedTabPositionOffsetX.cancel();
     }
 }

@@ -2842,7 +2842,7 @@ public class EmojiView extends FrameLayout implements
 
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
+            scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor(org.telegram.messenger.patatagram.glass.PatataSurfaceType.EMOJI_PICKER);
             blurredBackgroundSourceRenderNode = new BlurredBackgroundSourceRenderNode(null);
             blurredBackgroundSourceRenderNode.setUnderSource(blurredBackgroundSourceColor);
             blurredBackgroundSourceRenderNode.setScrollableNoiseSuppressor(scrollableViewNoiseSuppressor, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
@@ -2898,31 +2898,45 @@ public class EmojiView extends FrameLayout implements
 
     public void setBlurredBackgroundDrawableFactory(BlurredBackgroundDrawableViewFactory factory) {
         if (backspaceButton != null) {
+            unregisterBackgroundDrawable(backspaceButton);
             backspaceButton.setBackground(factory.create(backspaceButton)
                 .setColorProvider(BlurredBackgroundProviderImpl.emojiViewButton(resourcesProvider))
+                .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.POPUP_MENU)
                 .setRadius(dp(18))
                 .setPadding(dp(6)));
         }
 
         if (searchButton != null) {
+            unregisterBackgroundDrawable(searchButton);
             searchButton.setBackground(factory.create(searchButton)
                 .setColorProvider(BlurredBackgroundProviderImpl.emojiViewButton(resourcesProvider))
+                .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.POPUP_MENU)
                 .setRadius(dp(18))
                 .setPadding(dp(6)));
         }
 
         if (typeTabs != null) {
+            unregisterBackgroundDrawable(typeTabs);
             typeTabs.setBackground(factory.create(typeTabs)
                 .setColorProvider(BlurredBackgroundProviderImpl.emojiViewButton(resourcesProvider))
+                .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.POPUP_MENU)
                 .setRadius(dp(18))
                 .setPadding(dp(6)));
         }
 
         if (stickerSettingsButton != null) {
+            unregisterBackgroundDrawable(stickerSettingsButton);
             stickerSettingsButton.setBackground(factory.create(stickerSettingsButton)
                 .setColorProvider(BlurredBackgroundProviderImpl.emojiViewButton(resourcesProvider))
+                .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.POPUP_MENU)
                 .setRadius(dp(18))
                 .setPadding(dp(6)));
+        }
+    }
+
+    private void unregisterBackgroundDrawable(View view) {
+        if (view != null && view.getBackground() instanceof org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable) {
+            glassEngine.unregisterDrawable((org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable) view.getBackground());
         }
     }
 
@@ -4598,7 +4612,7 @@ public class EmojiView extends FrameLayout implements
     }
 
     private void invalidateBlurCaptures(int flags) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableViewNoiseSuppressor != null) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && scrollableViewNoiseSuppressor != null && org.telegram.messenger.patatagram.glass.PatataGlassConfig.isCaptureAndBlurEnabled()) {
             ViewPositionWatcher.computeRectInParent(typeTabs, this, blurredRectF);
             blurredRectF.inset(
                 LiteMode.isEnabled(LiteMode.FLAG_LIQUID_GLASS) ? 0 : -dp(48),
@@ -6224,6 +6238,7 @@ public class EmojiView extends FrameLayout implements
     }
 
     public void onDestroy() {
+        glassEngine.destroy();
         if (observersGroup != null) {
             observersGroup.removeAllObservers();
             observersGroup = null;

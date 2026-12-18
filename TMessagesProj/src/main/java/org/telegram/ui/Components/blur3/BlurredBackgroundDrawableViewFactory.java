@@ -6,10 +6,13 @@ import android.view.ViewGroup;
 
 import androidx.annotation.Nullable;
 
+import org.telegram.messenger.patatagram.glass.PatataGlassConfig;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawableRenderNode;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 import org.telegram.ui.Components.blur3.source.BlurredBackgroundSource;
+import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceColor;
+import org.telegram.ui.Components.blur3.source.BlurredBackgroundSourceRenderNode;
 import org.telegram.ui.Components.chat.ViewPositionWatcher;
 import org.telegram.utils.glass.GlassEngine;
 
@@ -18,6 +21,8 @@ import java.lang.ref.WeakReference;
 import me.vkryl.core.reference.ReferenceList;
 
 public class BlurredBackgroundDrawableViewFactory {
+
+    private static final BlurredBackgroundSourceColor TINT_FALLBACK_SOURCE = new BlurredBackgroundSourceColor();
 
     private final BlurredBackgroundSource source;
     private int outsetX, outsetY;
@@ -96,8 +101,20 @@ public class BlurredBackgroundDrawableViewFactory {
     }
 
     public BlurredBackgroundDrawable create(View view, BlurredBackgroundColorProvider provider, boolean multiwindow) {
-        final BlurredBackgroundDrawable drawable = source.createDrawable();
-        if (isLiquidGlassEffectAllowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        BlurredBackgroundSource effectiveSource = source;
+        if (!PatataGlassConfig.isCaptureAndBlurEnabled() && source instanceof BlurredBackgroundSourceRenderNode) {
+            BlurredBackgroundSourceRenderNode rnSource = (BlurredBackgroundSourceRenderNode) source;
+            if (rnSource.getFallbackSource() != null) {
+                effectiveSource = rnSource.getFallbackSource();
+            } else if (rnSource.underSource != null) {
+                effectiveSource = rnSource.underSource;
+            } else {
+                effectiveSource = TINT_FALLBACK_SOURCE;
+            }
+        }
+
+        final BlurredBackgroundDrawable drawable = effectiveSource.createDrawable();
+        if (isLiquidGlassEffectAllowed && PatataGlassConfig.isDesignLiquidGlass() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (drawable instanceof BlurredBackgroundDrawableRenderNode) {
                 ((BlurredBackgroundDrawableRenderNode) drawable).setLiquidGlassEffectAllowed();
             }

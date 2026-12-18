@@ -1,0 +1,42 @@
+# 15 — Referencias Técnicas Exactas al Código
+
+Todas las rutas son relativas a `C:\Users\GRLL\Desktop\YulexGram\`:
+
+- `TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/source/BlurredBackgroundSourceBitmap.java`
+  - `draw(...)`: líneas 55-68 (`matrixForDraw`, `bitmapShader.setLocalMatrix(bitmapMatrix)`).
+  - `beginRecording(...)`: líneas 79-95 (`bitmapHeight = Math.round(width / scale)`).
+- `TMessagesProj/src/main/java/org/telegram/ui/Components/chat/WallpaperBitmapProvider.java`
+  - `updateSourceFromBackgroundViewDrawable(...)`: líneas 57-65 (`sourceBitmap.beginRecording(120, 160)`).
+- `TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawableRenderNode.java`
+  - `updateDisplayList()`: líneas 103-156 (`c.save()` en línea 132).
+- `TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/drawable/BlurredBackgroundDrawable.java`
+  - `drawSource(...)`: líneas 573-594.
+  - `drawSourceAny(...)`: líneas 612-656.
+  - `drawSourceBitmap(...)`: líneas 679-720.
+- `TMessagesProj/src/main/java/org/telegram/utils/glass/GlassEngine.java`
+  - `registerDrawable(...)`: líneas 56-58.
+  - `setRoot(...)`: líneas 74-84.
+  - `onPostDraw()`: líneas 132-183.
+  - `checkDrawablePositionsIfNeeded()`: líneas 199-275.
+- `TMessagesProj/src/main/java/org/telegram/messenger/postdrawcompat/ViewOnPostDrawListener.java`
+  - `addListener(...)` / `removeListener(...)`: líneas 17-68.
+  - `attachStateChangeListener`: líneas 144-161.
+- `TMessagesProj/src/main/java/org/telegram/messenger/postdrawcompat/ViewOnPostDraw.java`: líneas 13-64.
+- `TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BaseFragment.java`
+  - `glassEngine`: líneas 259, 285.
+- `TMessagesProj/src/main/java/org/telegram/ui/ChannelAdminLogActivity.java`: líneas 343-386, 1005-1014, 4353-4365.
+- `TMessagesProj/src/main/java/org/telegram/ui/Components/EmojiView.java`: líneas 2844-2874, 2899-2927.
+- `TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/DownscaleScrollableNoiseSuppressor.java`
+  - Constructor: líneas 38-48 (`k`, `allowNoiseSuppress`).
+  - `DownscaledRenderNode.invalidateRenderNodes(...)`: líneas 162-233.
+  - `DownscaledRenderNode.onScrolled(...)`: líneas 240-253.
+  - `SourcePart`: líneas 402-447.
+  - `beginRecordingRect(...)`: líneas 492-511.
+- `TMessagesProj/src/main/java/org/telegram/ui/PremiumPreviewFragment.java`: línea 497 (`new DownscaleScrollableNoiseSuppressor(true, true)`).
+- `TMessagesProj/src/main/java/org/telegram/ui/Components/blur3/LiquidGlassEffect.java`: líneas 20-100.
+- `TMessagesProj/src/main/res/raw/liquid_glass_shader.agsl`: líneas 1-46.
+- `TMessagesProj/src/main/java/org/telegram/ui/DialogsActivity.java`: líneas 2703-2820, 14203-14251.
+- `TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java`: líneas 2668-2716, 18376-18379, 48010-48070.
+- `TMessagesProj/src/main/java/org/telegram/ui/MainTabsActivity.java`: líneas 123-195, 362-378, 1196-1232.
+- `TMessagesProj/src/main/java/org/telegram/messenger/patatagram/PatataConfig.java`: líneas 706-752.
+- `TMessagesProj/src/main/java/org/telegram/messenger/LiteMode.java`: líneas 44-45, 111-121, 172-173, 225-226, 292-293.

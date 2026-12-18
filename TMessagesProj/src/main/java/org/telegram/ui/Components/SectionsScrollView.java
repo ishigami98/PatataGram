@@ -154,8 +154,22 @@ public class SectionsScrollView extends ScrollView {
             Math.min(getHeight() + dp(16) + getScrollY(), contentView.getY() + getChildY(to) + to.getHeight() + toBottomMargin)
         );
         if (AndroidUtilities.rectTmp.bottom < AndroidUtilities.rectTmp.top) return;
-        RecyclerListView.drawBackgroundRect(canvas, AndroidUtilities.rectTmp, dp(16), dp(16), from.getAlpha(), resourcesProvider);
+        if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
+                && canvas.isHardwareAccelerated()) {
+            if (patataSectionHelper == null) {
+                patataSectionHelper = new org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper(
+                        org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.SETTINGS_PANEL
+                ).setFrostedBlurMode(true);
+            }
+            patataSectionHelper.drawSection(canvas, AndroidUtilities.rectTmp, dp(16), dp(16), from.getAlpha(), this, resourcesProvider);
+        } else {
+            RecyclerListView.drawBackgroundRect(canvas, AndroidUtilities.rectTmp, dp(16), dp(16), from.getAlpha(), resourcesProvider);
+        }
     }
+
+    @androidx.annotation.Nullable
+    private org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper patataSectionHelper;
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {

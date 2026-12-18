@@ -1,5 +1,30 @@
 # Registro de cambios (Changelog)
 
+## [1.2.3] — 2026-12-18 (Update System Preview)
+
+- **Versión de PatataGram:** `1.2.3` (`PATATA_VERSION_CODE = 5`)
+- **Creador:** `Ishigami` (`@ishigami98`) — *Created by Ishigami (@ishigami98)*
+- **Proyecto base:** Telegram para Android `13.0.2` (`APP_VERSION_CODE = 7178`, `versionCode` `afat` = `71789`, `bundleAfat` = `71781`, commit base `68c6775ac`)
+- **Identificador de paquete Release:** `org.telegram.messenger.patatagram`
+
+### Actualizador in-app (Vista previa)
+- Diálogo modal flotante Frosted Glass (`PatataUpdateDialog`) con soporte adaptable (`MeasureSpec`) para móviles, tablets y Samsung DeX, y externalización completa de cadenas en inglés y español.
+- Parser seguro de notas Markdown (`PatataReleaseNotesParser`) con enlaces exclusivamente HTTPS y validación manual por salto en redirecciones de imágenes promocionales.
+- Máquina de estados ampliada en `PatataUpdateManager` (`VERIFYING`, `WAITING_FOR_PERMISSION`, `INSTALLING`, `CANCELLED`), control generacional `downloadGeneration`, verificación de APK antes del renombrado final y reanudación en `LaunchActivity.onResume()`.
+- Conservadas todas las comprobaciones de seguridad: HTTPS + hosts GitHub, tamaño exacto, SHA-256, `packageName`, `minSdk`, anti-downgrade y comparación de certificados SHA-256.
+
+### Liquid Glass, Wallpaper global y Galerías
+- Perfiles ópticos diferenciados (`FOCAL_LENS`, `FLOATING_CONTROL`, `FROSTED_CHROME`, `CONTENT_FROST`) con material esmerilado neutro cuando no hay wallpaper en tema claro y oscuro, manteniendo `LiquidGlassBar` intacto.
+- Separación estricta entre `LIQUID_GLASS`, `BLUR` y `SOLID`.
+- Propagación de `CONTENT_FROST` y `FROSTED_CHROME` a `AlertDialog`, `BottomSheet`, `NewContactBottomSheet`, `PatataDesignStyleActivity`, `TopicsFragment` y submenús nativos (`AutoDeleteMessagesActivity`, `FiltersSetupActivity`, `SaveToGallerySettingsActivity`, `NotificationsSoundActivity`, `ProxyListActivity`, `PrivacyControlActivity`, `UniversalAdapter`).
+- Selector inteligente de galerías (`PatataGalleryPicker`) con prioridad OEM y fallback a `ACTION_OPEN_DOCUMENT`.
+
+### Estabilidad y correcciones
+- Eliminada la solicitud automática de «Alertas en pantalla completa» en `DialogsActivity.onResume()` (conservando intacto `USE_FULL_SCREEN_INTENT` y VoIP).
+- Corregidos títulos/flechas superpuestos en `ActionBar` / `ActionBarLayout` / `ContactsActivity`, declaraciones duplicadas de ciclo de vida en `ActionBarLayout` y protección `if (!inActionMode)`.
+
+---
+
 ## [1.2.2] — 2026-12-10
 
 - **Versión de PatataGram:** `1.2.2` (`PATATA_VERSION_CODE = 4`)

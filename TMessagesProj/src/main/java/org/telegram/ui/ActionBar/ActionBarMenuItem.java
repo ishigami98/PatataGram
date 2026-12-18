@@ -418,6 +418,7 @@ public class ActionBarMenuItem extends FrameLayout {
         popupLayout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext(), R.drawable.popup_fixed_alert4, resourcesProvider, ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK);
 
         if (subMenuFactory != null) {
+            subMenuFactory.setLiquidGlassEffectAllowed(org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS));
             popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
                     .setColorProvider(subMenuProvider)
                     .setRadius(dp(12))
@@ -757,6 +758,9 @@ public class ActionBarMenuItem extends FrameLayout {
     public void setBlurredBackgroundFactory(BlurredBackgroundDrawableViewFactory subMenuFactory, BlurredBackgroundProvider subMenuProvider) {
         this.subMenuFactory = subMenuFactory;
         this.subMenuProvider = subMenuProvider;
+        if (subMenuFactory != null) {
+            subMenuFactory.setLiquidGlassEffectAllowed(org.telegram.messenger.LiteMode.isEnabled(org.telegram.messenger.LiteMode.FLAG_LIQUID_GLASS));
+        }
         if (popupLayout != null && subMenuFactory != null) {
             popupLayout.setBackground(subMenuFactory.create(popupLayout, true)
                     .setColorProvider(subMenuProvider)
@@ -880,6 +884,18 @@ public class ActionBarMenuItem extends FrameLayout {
             measurePopup = false;
         //}
         processedPopupClick = false;
+        if ((org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                || org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignBlur())
+                && getRootView() != null && getRootView().getWidth() > 0 && getRootView().getHeight() > 0) {
+            final org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable glassMenuBg =
+                    new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(popupLayout, resourcesProvider);
+            glassMenuBg.setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.POPUP_MENU)
+                    .setFrostedBlurMode(true)
+                    .setCornerRadius(dp(12))
+                    .setSolidColorKey(Theme.key_actionBarDefaultSubmenuBackground);
+            glassMenuBg.getBackdrop().setSourceView(getRootView());
+            popupLayout.setBackground(glassMenuBg);
+        }
         popupWindow.setFocusable(true);
         updateOrShowPopup(true, container.getMeasuredWidth() == 0);
         popupLayout.updateRadialSelectors();

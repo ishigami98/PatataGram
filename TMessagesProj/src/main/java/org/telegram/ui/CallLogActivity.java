@@ -123,7 +123,8 @@ import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-public class CallLogActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, MainTabsActivity.TabFragmentDelegate {
+public class CallLogActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate, MainTabsActivity.TabFragmentDelegate, org.telegram.messenger.patatagram.PatataHomeWallpaperManager.Listener {
+	private org.telegram.messenger.patatagram.PatataWallpaperMotionHelper patataWallpaperMotionHelper;
 	private final int ADDITIONAL_LIST_HEIGHT_DP = Build.VERSION.SDK_INT >= 31 ? 48 : 0;
 
 	private EmptyTextProgressView emptyView;
@@ -186,7 +187,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		iBlur3SourceColor = new BlurredBackgroundSourceColor();
 		iBlur3SourceColor.setColor(getThemedColor(Theme.key_windowBackgroundGray));
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-			scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor();
+			scrollableViewNoiseSuppressor = new DownscaleScrollableNoiseSuppressor(org.telegram.messenger.patatagram.glass.PatataSurfaceType.CALL_LOG_LIST);
 			iBlur3SourceGlassFrosted = new BlurredBackgroundSourceRenderNode(null);
 			iBlur3SourceGlass = new BlurredBackgroundSourceRenderNode(null);
 			iBlur3FactoryLiquidGlass = new BlurredBackgroundDrawableViewFactory(iBlur3SourceGlass);
@@ -709,11 +710,18 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		additionNavigationBarHeight = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
 		additionFloatingButtonOffset = hasMainTabs ? dp(DialogsActivity.MAIN_TABS_HEIGHT + DialogsActivity.MAIN_TABS_MARGIN) : 0;
 
+		org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().addListener(this);
+		org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().ensureLoadedAsync();
+
 		return true;
 	}
 
 	@Override
 	public void onFragmentDestroy() {
+		org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().removeListener(this);
+		if (patataWallpaperMotionHelper != null) {
+			patataWallpaperMotionHelper.stop();
+		}
 		super.onFragmentDestroy();
 		getNotificationCenter().removeObserver(this, NotificationCenter.didReceiveNewMessages);
 		getNotificationCenter().removeObserver(this, NotificationCenter.messagesDeleted);
@@ -755,6 +763,18 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		listView.setSections();
 		listView.adapter.setApplyBackground(false);
 		contentView = new SizeNotifierFrameLayout(context) {
+			{
+				patataWallpaperMotionHelper = new org.telegram.messenger.patatagram.PatataWallpaperMotionHelper(this);
+			}
+
+			@Override
+			protected void onDetachedFromWindow() {
+				super.onDetachedFromWindow();
+				if (patataWallpaperMotionHelper != null) {
+					patataWallpaperMotionHelper.stop();
+				}
+			}
+
 			@Override
 			protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
 				measureChildWithMargins(actionBar, widthMeasureSpec, 0, heightMeasureSpec, 0);
@@ -774,6 +794,14 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 
 			@Override
 			protected void dispatchDraw(Canvas canvas) {
+				final boolean wallpaperActive = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive();
+				final float motionX = patataWallpaperMotionHelper != null ? patataWallpaperMotionHelper.getOffsetX() : 0f;
+				final float motionY = patataWallpaperMotionHelper != null ? patataWallpaperMotionHelper.getOffsetY() : 0f;
+				if (wallpaperActive) {
+					org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+							canvas, getMeasuredWidth(), getMeasuredHeight(), getThemedColor(Theme.key_windowBackgroundGray), motionX, motionY
+					);
+				}
 				if (Build.VERSION.SDK_INT >= 31 && scrollableViewNoiseSuppressor != null) {
 					blur3_InvalidateBlur();
 
@@ -782,7 +810,13 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 					if (iBlur3SourceGlassFrosted != null && !iBlur3SourceGlassFrosted.inRecording()) {
 						//if (iBlur3SourceGlassFrosted.needUpdateDisplayList(width, height) || iBlur3Invalidated) {
 						final Canvas c = iBlur3SourceGlassFrosted.beginRecording(width, height);
-						c.drawColor(getThemedColor(Theme.key_windowBackgroundGray));
+						if (wallpaperActive) {
+							org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+									c, width, height, getThemedColor(Theme.key_windowBackgroundGray), motionX, motionY
+							);
+						} else {
+							c.drawColor(getThemedColor(Theme.key_windowBackgroundGray));
+						}
 						if (SharedConfig.chatBlurEnabled()) {
 							scrollableViewNoiseSuppressor.draw(c, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
 						}
@@ -792,7 +826,13 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 					if (iBlur3SourceGlass != null && !iBlur3SourceGlass.inRecording()) {
 						//if (iBlur3SourceGlass.needUpdateDisplayList(width, height) || iBlur3Invalidated) {
 						final Canvas c = iBlur3SourceGlass.beginRecording(width, height);
-						c.drawColor(getThemedColor(Theme.key_windowBackgroundGray));
+						if (wallpaperActive) {
+							org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+									c, width, height, getThemedColor(Theme.key_windowBackgroundGray), motionX, motionY
+							);
+						} else {
+							c.drawColor(getThemedColor(Theme.key_windowBackgroundGray));
+						}
 						if (SharedConfig.chatBlurEnabled()) {
 							scrollableViewNoiseSuppressor.draw(c, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
 						}
@@ -1454,10 +1494,30 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	}
 
 	@Override
+	public void onHomeWallpaperUpdated() {
+		if (fragmentView != null) {
+			fragmentView.invalidate();
+		}
+		org.telegram.messenger.patatagram.PatataWallpaperMotionHelper.sync(patataWallpaperMotionHelper, true);
+		blur3_InvalidateBlur();
+	}
+
+	@Override
 	public void onResume() {
 		super.onResume();
+		if (patataWallpaperMotionHelper != null) {
+			patataWallpaperMotionHelper.startIfEnabled();
+		}
 		if (listView != null) {
 			listView.adapter.update(true);
+		}
+	}
+
+	@Override
+	public void onPause() {
+		super.onPause();
+		if (patataWallpaperMotionHelper != null) {
+			patataWallpaperMotionHelper.stop();
 		}
 	}
 
@@ -2065,7 +2125,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	}
 
 	private void blur3_InvalidateBlur() {
-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || scrollableViewNoiseSuppressor == null || !org.telegram.messenger.patatagram.glass.PatataGlassConfig.isCaptureAndBlurEnabled()) {
 			return;
 		}
 

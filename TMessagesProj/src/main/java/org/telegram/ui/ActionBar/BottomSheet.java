@@ -1389,6 +1389,40 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
             containerView.setBackgroundDrawable(shadowDrawable);
             containerView.setPadding(backgroundPaddingLeft, (applyTopPadding ? dp(8) : 0) + backgroundPaddingTop - 1, backgroundPaddingLeft, (applyBottomPadding ? dp(8) : 0));
         }
+        if (org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                && containerView != null
+                && (containerView.getBackground() == shadowDrawable || containerView.getBackground() == null)) {
+            final org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataSheetGlass =
+                    new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(containerView, resourcesProvider)
+                            .setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.BOTTOM_SHEET)
+                            .setFrostedBlurMode(true)
+                            .setCornerRadii(dp(16), dp(16), 0f, 0f)
+                            .setSolidColorKey(Theme.key_dialogBackground);
+            containerView.setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(
+                    patataSheetGlass, backgroundPaddingLeft, backgroundPaddingTop, backgroundPaddingLeft, 0
+            ));
+            containerView.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {
+                    patataSheetGlass.setHostView(v);
+                    if (patataSheetGlass.getBackdrop().getSourceView() == null) {
+                        patataSheetGlass.getBackdrop().setSourceView(
+                                org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.resolveSafeCrossWindowBackdropSource(v)
+                        );
+                    }
+                }
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    patataSheetGlass.getBackdrop().setSourceView(null);
+                }
+            });
+            if (containerView.isAttachedToWindow()) {
+                patataSheetGlass.getBackdrop().setSourceView(
+                        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.resolveSafeCrossWindowBackdropSource(containerView)
+                );
+            }
+        }
         containerView.setVisibility(View.INVISIBLE);
         container.addView(containerView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 

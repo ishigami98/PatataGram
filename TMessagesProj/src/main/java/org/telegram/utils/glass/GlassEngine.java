@@ -5,6 +5,7 @@ import android.os.Build;
 import android.view.View;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.ViewPager;
 
@@ -54,7 +55,68 @@ public class GlassEngine {
     }
 
     public void registerDrawable(@NonNull View view, @NonNull BlurredBackgroundDrawable drawable) {
+        if (destroyed) {
+            return;
+        }
+        for (int a = 0, N = viewPositionStates.size(); a < N; a++) {
+            final ViewPositionState state = viewPositionStates.get(a);
+            if (state.drawable == drawable) {
+                if (state.view == view) {
+                    return;
+                }
+                viewPositionStates.remove(a);
+                positionsDirty = true;
+                break;
+            }
+        }
         viewPositionStates.add(new ViewPositionState(view, drawable));
+        positionsDirty = true;
+    }
+
+    public void unregisterDrawable(@Nullable BlurredBackgroundDrawable drawable) {
+        if (drawable == null) {
+            return;
+        }
+        for (int a = viewPositionStates.size() - 1; a >= 0; a--) {
+            if (viewPositionStates.get(a).drawable == drawable) {
+                viewPositionStates.remove(a);
+                positionsDirty = true;
+            }
+        }
+    }
+
+    public void unregisterDrawablesForView(@Nullable View view) {
+        if (view == null) {
+            return;
+        }
+        for (int a = viewPositionStates.size() - 1; a >= 0; a--) {
+            if (viewPositionStates.get(a).view == view) {
+                viewPositionStates.remove(a);
+                positionsDirty = true;
+            }
+        }
+    }
+
+    public void clearViews() {
+        setRoot(null);
+        viewPositionStates.clear();
+        allVisibleDrawablesWithDisplayListPositions.clear();
+        allVisibleDrawablesWithDisplayListPositionsMerged.clear();
+        output.clear();
+        lastRootWidth = 0;
+        lastRootHeight = 0;
+        positionsDirty = false;
+    }
+
+    public void destroy() {
+        if (destroyed) {
+            return;
+        }
+        destroyed = true;
+        clearViews();
+        themedSourceColorStates.clear();
+        additionalInvalidationCondition.clear();
+        glassInvalidationListener = null;
     }
 
 
@@ -70,8 +132,13 @@ public class GlassEngine {
 
 
     private View rootView;
+    private boolean destroyed;
+    private boolean positionsDirty;
 
     public void setRoot(View root) {
+        if (destroyed && root != null) {
+            return;
+        }
         if (rootView != root) {
             if (rootView != null) {
                 ViewOnPostDrawListener.removeListener(rootView, onPostDrawListener);
@@ -116,10 +183,16 @@ public class GlassEngine {
     }
 
     public void addAdditionalInvalidationCondition(InvalidationCondition condition) {
+        if (destroyed) {
+            return;
+        }
         additionalInvalidationCondition.add(condition);
     }
 
     public void invalidate() {
+        if (destroyed) {
+            return;
+        }
         otherGenerationId++;
     }
 
@@ -130,6 +203,9 @@ public class GlassEngine {
     private long lastOtherGenerationId;
 
     private void onPostDraw() {
+        if (destroyed || rootView == null) {
+            return;
+        }
         final boolean hasInvalidatedPositionsOrVisibility = checkDrawablePositionsIfNeeded();
         final boolean hasColorSourcesUpdates = checkColorSources();
 
@@ -197,7 +273,11 @@ public class GlassEngine {
     private final GlassPositionsArray output = new GlassPositionsArray();
 
     private boolean checkDrawablePositionsIfNeeded() {
-        boolean hasInvalidatedPositionsOrVisibility = false;
+        if (rootView == null) {
+            return false;
+        }
+        boolean hasInvalidatedPositionsOrVisibility = positionsDirty;
+        positionsDirty = false;
 
         final int W = rootView.getWidth();
         final int H = rootView.getHeight();
@@ -306,6 +386,9 @@ public class GlassEngine {
     private final ArrayList<ThemedSourceColorState> themedSourceColorStates = new ArrayList<>();
 
     public void addColorSource(BlurredBackgroundSourceColor sourceColor, ThemedColorDelegate delegate) {
+        if (destroyed) {
+            return;
+        }
         themedSourceColorStates.add(new ThemedSourceColorState(sourceColor, delegate));
     }
 

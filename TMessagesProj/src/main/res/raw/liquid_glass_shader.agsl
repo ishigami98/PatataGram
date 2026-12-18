@@ -9,6 +9,19 @@ uniform float refract_index;
 uniform float refract_intensity;
 uniform float4 foreground_color_premultiplied;
 
+uniform float fresnel_intensity;
+uniform float fresnel_exponent;
+uniform float4 rim_color_premultiplied;
+uniform float specular_intensity;
+uniform float3 light_dir;
+uniform float dispersion_intensity;
+uniform float inner_shadow_intensity;
+
+uniform float magnification_intensity;
+uniform float magnification_radius;
+uniform float curvature;
+uniform float edge_distortion;
+
 half sdfRect(half2 p, half4 r) {
   r.xy = (p.x > 0.0) ? r.xy : r.zw;
   r.x  = (p.y > 0.0) ? r.x  : r.y;
@@ -17,30 +30,97 @@ half sdfRect(half2 p, half4 r) {
 }
 
 half4 srcOver(half4 src, half4 dst) {
-    half3 outRGB = (src.rgb + dst.rgb * (1.0 - src.a));
-    float outA = src.a + (1.0 - src.a) * dst.a;
-    return half4(outRGB, outA);
+  half3 outRGB = (src.rgb + dst.rgb * (1.0 - src.a));
+  float outA = src.a + (1.0 - src.a) * dst.a;
+  return half4(outRGB, outA);
 }
 
 half4 main(in float2 fragCoord) {
   half2 p = fragCoord - center;
   half sd = sdfRect(p, radius);
-  half2 uv = fragCoord;
-  if (sd < 0.0) {
-    half sdX = sdfRect(p + half2(1.0, 0.0), radius);
-    half sdY = sdfRect(p + half2(0.0, 1.0), radius);
+  float2 uv = fragCoord;
 
-    half n_cos = max(thickness + sd, 0.0) / thickness;
-    half n_cos2 = n_cos * n_cos;
-    half n_sin = sqrt(1.0 - n_cos2);
-    half3 normal = normalize(half3((sdX - sd) * n_cos, (sdY - sd) * n_cos, n_sin));
-
-    half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / refract_index);
-    half h = sd < -thickness ? thickness : sqrt(sd * (-2.0 * thickness - sd));
-    half refract_length = (h + 8.0 * thickness) / -refract_vec.z;
-
-    uv += refract_vec.xy * refract_length * refract_intensity;
+  if (sd >= 0.0) {
+    float2 safeMinOut = float2(0.5);
+    float2 safeMaxOut = max(safeMinOut, resolution - float2(0.5));
+    return img.eval(clamp(fragCoord, safeMinOut, safeMaxOut));
   }
 
-  return srcOver(half4(foreground_color_premultiplied), img.eval(uv));
+  // 1. Central convex dome magnification (clean, legible optical zoom in center)
+  half2 safeSize = max(size, half2(1.0));
+  half2 normP = p / safeSize;
+  half r2 = dot(normP, normP);
+  half magRad2 = max(magnification_radius * magnification_radius, 0.12);
+  half domeFactor = clamp(1.0 - r2 / magRad2, 0.0, 1.0);
+  half domeProfile = domeFactor * domeFactor * (3.0 - 2.0 * domeFactor); // smoothstep dome
+  half magStrength = clamp(magnification_intensity * curvature * 0.36, 0.0, 0.52);
+  half2 magDelta = -p * (magStrength * domeProfile);
+
+  // 2. Peripheral Snell bevel refraction (bounded so edges bend smoothly without exploding UVs)
+  half sdX = sdfRect(p + half2(1.0, 0.0), radius);
+  half sdY = sdfRect(p + half2(0.0, 1.0), radius);
+
+  half n_cos = max(thickness + sd, 0.0) / max(thickness, 1.0);
+  half n_cos2 = n_cos * n_cos;
+  half n_sin = sqrt(max(1.0 - n_cos2, 0.0));
+
+  half2 edgeGrad = half2(sdX - sd, sdY - sd) * (n_cos * curvature);
+  half2 domeGrad = normP * (0.20 * curvature * (1.0 - n_cos));
+  half3 normal = normalize(half3(edgeGrad + domeGrad, max(n_sin, 0.12)));
+
+  half3 refract_vec = refract(half3(0.0, 0.0, -1.0), normal, 1.0 / max(refract_index, 1.0));
+  half h = sd < -thickness ? thickness : sqrt(max(sd * (-2.0 * thickness - sd), 0.0));
+  half refract_length = (h + 2.4 * thickness) / max(-refract_vec.z, 0.25);
+
+  half2 refract_delta = refract_vec.xy * refract_length * refract_intensity * edge_distortion * 0.42;
+  half2 total_delta = magDelta + refract_delta;
+  uv += float2(total_delta);
+
+  float2 safeMin = float2(0.5);
+  float2 safeMax = max(safeMin, resolution - float2(0.5));
+  float2 clampedUv = clamp(uv, safeMin, safeMax);
+
+  half4 baseSample;
+  half edgeDispWeight = n_cos;
+  if (dispersion_intensity > 0.001 && edgeDispWeight > 0.05) {
+    float2 dispDir = length(refract_delta) > 0.001 ? float2(refract_delta) : float2(normP) * 2.0;
+    float2 dispStep = dispDir * (dispersion_intensity * 0.24 * edgeDispWeight);
+    half4 sR  = img.eval(clamp(clampedUv + dispStep, safeMin, safeMax));
+    half4 sRG = img.eval(clamp(clampedUv + dispStep * 0.5, safeMin, safeMax));
+    half4 sG  = img.eval(clampedUv);
+    half4 sGB = img.eval(clamp(clampedUv - dispStep * 0.5, safeMin, safeMax));
+    half4 sB  = img.eval(clamp(clampedUv - dispStep, safeMin, safeMax));
+
+    half r = sR.r * 0.55 + sRG.r * 0.35 + sG.r * 0.10;
+    half g = sRG.g * 0.20 + sG.g * 0.60 + sGB.g * 0.20;
+    half b = sG.b * 0.10 + sGB.b * 0.35 + sB.b * 0.55;
+    half a = (sR.a + sRG.a + sG.a + sGB.a + sB.a) * 0.20;
+    baseSample = half4(r, g, b, a);
+  } else {
+    baseSample = img.eval(clampedUv);
+  }
+
+  half4 outColor = srcOver(half4(foreground_color_premultiplied), baseSample);
+
+  if (inner_shadow_intensity > 0.001) {
+    half2 shadowOffset = half2(0.0, max(2.0, thickness * 0.28));
+    half sdShifted = sdfRect(p - shadowOffset, radius);
+    half edgeBand = 1.0 - smoothstep(0.0, max(4.0, thickness * 0.95), -sd);
+    half topBias = smoothstep(0.0, max(3.0, thickness * 0.65), max(0.0, sd - sdShifted + 1.0));
+    half shadowFactor = edgeBand * topBias * inner_shadow_intensity * 0.42;
+    outColor.rgb *= (1.0 - shadowFactor);
+  }
+
+  half rimZone = smoothstep(-thickness * 1.15, -0.5, sd);
+  half fresnel = pow(clamp(1.0 - n_sin, 0.0, 1.0), max(fresnel_exponent, 0.5)) * fresnel_intensity * rimZone;
+
+  half3 lDir = normalize(half3(light_dir));
+  half specPrimary = pow(max(dot(normal, lDir), 0.0), 10.0) * specular_intensity * rimZone;
+  half3 counterDir = normalize(half3(-lDir.x, -lDir.y, lDir.z));
+  half specSecondary = pow(max(dot(normal, counterDir), 0.0), 8.0) * specular_intensity * 0.40 * rimZone;
+
+  half highlightWeight = clamp(fresnel * 0.55 + specPrimary + specSecondary, 0.0, 1.25);
+  outColor.rgb += rim_color_premultiplied.rgb * (highlightWeight * rim_color_premultiplied.a);
+
+  return outColor;
 }

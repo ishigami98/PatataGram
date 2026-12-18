@@ -581,12 +581,11 @@ public class PrivacyControlActivity extends BaseFragment implements Notification
         frameLayout.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
 
         listView = new RecyclerListView(context);
-        listView.setSections();
-        actionBar.setAdaptiveBackground(listView);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
         ((DefaultItemAnimator) listView.getItemAnimator()).setDelayAnimations(false);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.attachToSettingsScreen(this, frameLayout, listView, actionBar, false);
         listView.setAdapter(listAdapter);
         listView.setOnItemClickListener((view, position) -> {
             if (position == currentPhotoForRestRow) {
@@ -2098,7 +2097,9 @@ public class PrivacyControlActivity extends BaseFragment implements Notification
                     } else if (position == giftTypesInfoRow) {
                         privacyCell.setText(LocaleController.getString(R.string.PrivacyGiftsTypeInfo));
                     }
-                    privacyCell.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+                    privacyCell.setBackgroundColor(org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                            ? android.graphics.Color.TRANSPARENT
+                            : Theme.getColor(Theme.key_windowBackgroundGray));
                     break;
                 case 2:
                     HeaderCell headerCell = (HeaderCell) holder.itemView;

@@ -315,6 +315,15 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             blurOpacity = progressStyle == ALERT_TYPE_SPINNER ? 0.55f : (isDark ? 0.80f : 0.985f);
             shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
             shadowDrawable.getPadding(backgroundPaddings);
+            if (progressStyle != ALERT_TYPE_SPINNER
+                    && org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()) {
+                blurredBackground = false;
+                patataDialogGlass = new org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable(null, resourcesProvider);
+                patataDialogGlass.setSurfacePreset(org.telegram.ui.Components.liquidglass.LiquidGlassSurfaceEffect.SurfacePreset.DIALOG)
+                        .setFrostedBlurMode(true)
+                        .setCornerRadius(dp(16))
+                        .setSolidColorKey(Theme.key_dialogBackground);
+            }
         }
         withCancelDialog = progressViewStyle == ALERT_TYPE_SPINNER;
     }
@@ -601,22 +610,56 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
         }
 
         @Override
+        protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            if (patataDialogGlass != null) {
+                patataDialogGlass.getBackdrop().setSourceView(null);
+            }
+        }
+
+        @Override
         protected void dispatchDraw(Canvas canvas) {
             if (drawBackground && !blurredBackground) {
-                shadowDrawable.setBounds(0, 0, getMeasuredWidth(), getMeasuredHeight());
-                if (topView != null && notDrawBackgroundOnTopView) {
-                    int clipTop = topView.getBottom();
-                    canvas.save();
-                    canvas.clipRect(0, clipTop, getMeasuredWidth(), getMeasuredHeight());
-                    shadowDrawable.draw(canvas);
-                    canvas.restore();
+                if (patataDialogGlass != null) {
+                    patataDialogGlass.setHostView(this);
+                    if (patataDialogGlass.getBackdrop().getSourceView() == null) {
+                        patataDialogGlass.getBackdrop().setSourceView(
+                                org.telegram.messenger.patatagram.glass.PatataSectionGlassHelper.resolveSafeCrossWindowBackdropSource(this)
+                        );
+                    }
+                    patataDialogGlass.setBounds(
+                            backgroundPaddings.left,
+                            backgroundPaddings.top,
+                            getMeasuredWidth() - backgroundPaddings.right,
+                            getMeasuredHeight() - backgroundPaddings.bottom
+                    );
+                    if (topView != null && notDrawBackgroundOnTopView) {
+                        int clipTop = topView.getBottom();
+                        canvas.save();
+                        canvas.clipRect(0, clipTop, getMeasuredWidth(), getMeasuredHeight());
+                        patataDialogGlass.draw(canvas);
+                        canvas.restore();
+                    } else {
+                        patataDialogGlass.draw(canvas);
+                    }
                 } else {
-                    shadowDrawable.draw(canvas);
+                    shadowDrawable.setBounds(0, 0, getMeasuredWidth(), getMeasuredHeight());
+                    if (topView != null && notDrawBackgroundOnTopView) {
+                        int clipTop = topView.getBottom();
+                        canvas.save();
+                        canvas.clipRect(0, clipTop, getMeasuredWidth(), getMeasuredHeight());
+                        shadowDrawable.draw(canvas);
+                        canvas.restore();
+                    } else {
+                        shadowDrawable.draw(canvas);
+                    }
                 }
             }
             super.dispatchDraw(canvas);
         }
     }
+
+    private org.telegram.ui.Components.liquidglass.PatataLiquidGlassDrawable patataDialogGlass;
 
     private boolean needStarsBalance;
     public AlertDialog setShowStarsBalance(boolean show) {

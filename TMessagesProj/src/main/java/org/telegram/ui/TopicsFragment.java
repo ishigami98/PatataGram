@@ -569,6 +569,12 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
 
             @Override
             protected void dispatchDraw(Canvas canvas) {
+                final boolean patataWallpaper = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive();
+                if (patataWallpaper && parentDialogsActivity == null) {
+                    org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                            canvas, getWidth(), getHeight(), getThemedColor(Theme.key_windowBackgroundWhite)
+                    );
+                }
                 if (Build.VERSION.SDK_INT >= 31 && scrollableViewNoiseSuppressor != null) {
                     blur3_InvalidateBlur();
 
@@ -578,6 +584,11 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                     if (iBlur3SourceGlassFrosted != null && !iBlur3SourceGlassFrosted.inRecording()) {
                         if (iBlur3SourceGlassFrosted.needUpdateDisplayList(width, height) || iBlur3Invalidated) {
                             final Canvas c = iBlur3SourceGlassFrosted.beginRecording(width, height);
+                            if (patataWallpaper) {
+                                org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                                        c, width, height, getThemedColor(Theme.key_windowBackgroundWhite)
+                                );
+                            }
                             scrollableViewNoiseSuppressor.draw(c, DownscaleScrollableNoiseSuppressor.DRAW_FROSTED_GLASS);
                             iBlur3SourceGlassFrosted.endRecording();
                         }
@@ -585,6 +596,11 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                     if (iBlur3SourceGlass != null && !iBlur3SourceGlass.inRecording()) {
                         if (iBlur3SourceGlass.needUpdateDisplayList(width, height) || iBlur3Invalidated) {
                             final Canvas c = iBlur3SourceGlass.beginRecording(width, height);
+                            if (patataWallpaper) {
+                                org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().drawWallpaper(
+                                        c, width, height, getThemedColor(Theme.key_windowBackgroundWhite)
+                                );
+                            }
                             scrollableViewNoiseSuppressor.draw(c, DownscaleScrollableNoiseSuppressor.DRAW_GLASS);
                             iBlur3SourceGlass.endRecording();
                         }
@@ -599,13 +615,16 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
                     canvas.drawRect(0, 0, getWidth(), AndroidUtilities.statusBarHeight, actionBarPaint);
                     canvas.drawLine(0, 0, 0, getHeight(), Theme.dividerPaint);
                 }
-                if (parentDialogsActivity == null) {
+                if (parentDialogsActivity == null && !patataWallpaper) {
                     AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
                 }
             }
 
             @Override
             public void drawBlurRect(Canvas canvas, float y, Rect rectTmp, Paint blurScrimPaint, boolean top) {
+                if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive() && searchAnimationProgress == 0f) {
+                    return;
+                }
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !SharedConfig.chatBlurEnabled() || iBlur3SourceGlassFrosted == null) {
                     canvas.drawRect(rectTmp, blurScrimPaint);
                     return;
@@ -623,7 +642,13 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             }
         };
 
-        contentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        final boolean patataWp = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive();
+        final boolean patataGlassOrBlur = org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()
+                || org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignBlur();
+        contentView.setBackgroundColor(patataWp ? Color.TRANSPARENT
+                : (patataGlassOrBlur && parentDialogsActivity != null
+                    ? ColorUtils.setAlphaComponent(getThemedColor(Theme.key_windowBackgroundWhite), 200)
+                    : getThemedColor(Theme.key_windowBackgroundWhite)));
         actionBar.setAddToContainer(false);
         actionBar.setCastShadows(false);
         actionBar.setClipContent(true);
@@ -631,6 +656,8 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         if (inPreviewMode) {
             actionBar.setBackgroundColor(Color.TRANSPARENT);
             actionBar.setInterceptTouches(false);
+        } else if (org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()) {
+            actionBar.setBackgroundColor(Color.TRANSPARENT);
         }
 
         actionBar.setBackButtonDrawable(new BackDrawable(false));
@@ -1543,10 +1570,11 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         }
         bottomOverlayProgress.setProgressColor(getThemedColor(Theme.key_chat_fieldOverlayText));
         floatingButton.updateColors();
-        bottomOverlayContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
+        final boolean patataWallpaper = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive();
+        bottomOverlayContainer.setBackgroundColor(patataWallpaper ? Color.TRANSPARENT : getThemedColor(Theme.key_windowBackgroundWhite));
         actionBar.setActionModeColor(getThemedColor(Theme.key_windowBackgroundWhite));
         if (!inPreviewMode) {
-            actionBar.setBackgroundColor(getThemedColor(Theme.key_actionBarDefault));
+            actionBar.setBackgroundColor(patataWallpaper ? Color.TRANSPARENT : getThemedColor(Theme.key_actionBarDefault));
         }
         searchContainer.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
     }
@@ -2186,7 +2214,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
         actionBar.setItemsBackgroundColor(ColorUtils.blendARGB(color1, color2, searchAnimationProgress), false);
 
         if (!inPreviewMode) {
-            actionBar.setBackgroundColor(ColorUtils.blendARGB(getThemedColor(Theme.key_actionBarDefault), getThemedColor(Theme.key_windowBackgroundWhite), searchAnimationProgress));
+            int baseBg = org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                    ? Color.TRANSPARENT
+                    : getThemedColor(Theme.key_actionBarDefault);
+            actionBar.setBackgroundColor(ColorUtils.blendARGB(baseBg, getThemedColor(Theme.key_windowBackgroundWhite), searchAnimationProgress));
         }
         avatarContainer.getTitleTextView().setAlpha(1f - value);
         avatarContainer.getSubtitleTextView().setAlpha(1f - value);
@@ -3108,7 +3139,10 @@ public class TopicsFragment extends BaseFragment implements NotificationCenter.N
             xOffset = inPreviewMode && checkBox != null ? checkBox.getProgress() * AndroidUtilities.dp(30) : 0;
             canvas.save();
             canvas.translate(xOffset, translateY = -AndroidUtilities.dp(4));
-            canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            if (!org.telegram.messenger.patatagram.PatataHomeWallpaperManager.getInstance().isWallpaperActive()
+                    && !org.telegram.messenger.patatagram.glass.PatataGlassConfig.isDesignLiquidGlass()) {
+                canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+            }
             super.onDraw(canvas);
             canvas.restore();
             canvas.save();
